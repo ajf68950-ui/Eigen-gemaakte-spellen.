@@ -17,7 +17,7 @@ de eerste keer bouwen; stuur die naar Claude, dan worden ze opgelost.
    C++-project is.
 3. Zet deze map op `A:\Claude Games\lanshooter-unreal`.
 4. Dubbelklik `Scripts\Open-editor.bat`. De eerste keer duurt bouwen + shaders lang (10-30 min).
-   Staat Unreal niet in `C:\Program Files\Epic Games\UE_5.9`? Zet dan eerst
+   Staat Unreal niet in `C:\Epic Games\UE_5.9`? Zet dan eerst
    `set UE_ROOT=...` of pas de regel in de .bat aan.
 
 ## Spelen
