@@ -1,0 +1,19 @@
+# Frontline Forge (Unity) server. Op ZimaOS: image eerst bouwen of laden, dan:
+#   docker compose up -d
+services:
+  frontline-forge-unity:
+    image: frontline-forge-unity-server:latest
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: frontline-forge-unity
+    restart: unless-stopped
+    ports:
+      - "8832:8832/udp"
+    environment:
+      LANSHOOTER_MAP: dagbesteding
+      LANSHOOTER_BOTS: "0"
+      LANSHOOTER_NAME: "Frontline Forge server"
+      LANSHOOTER_TEAM1: "Team 1"
+      LANSHOOTER_TEAM2: "Team 2"
+      LANSHOOTER_ADMIN_PASSWORD: "verander-mij"
