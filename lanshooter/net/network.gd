@@ -7,7 +7,7 @@ signal connected_to_server
 signal connection_failed
 signal server_disconnected
 
-const DEFAULT_PORT := 7777
+const DEFAULT_PORT := 8832
 const MAX_PER_TEAM := 12            # 12 vs 12
 const MAX_CLIENTS := 32             # 24 spelers + ruimte voor spectators (GOK: 8 spectators genoeg)
 const SNAPSHOT_RATE := 20.0         # snapshots per seconde van server naar clients (GOK, later tunen)

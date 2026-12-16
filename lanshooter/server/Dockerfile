@@ -2,7 +2,7 @@
 # Bouwen vanuit de map lanshooter/:
 #   docker build -f server/Dockerfile -t lanshooter-server .
 # Starten:
-#   docker run -d --name lanshooter -p 7777:7777/udp lanshooter-server
+#   docker run -d --name lanshooter -p 8832:8832/udp lanshooter-server
 
 ARG GODOT_VERSION=4.8
 
@@ -28,7 +28,7 @@ WORKDIR /game
 # Resources importeren tijdens het bouwen, zodat de server direct kan starten.
 RUN godot --headless --path /game --import || true
 
-ENV LANSHOOTER_PORT=7777 \
+ENV LANSHOOTER_PORT=8832 \
     LANSHOOTER_NAME="LanShooter server"
-EXPOSE 7777/udp
+EXPOSE 8832/udp
 CMD ["sh", "-c", "exec godot --headless --path /game res://server/server_main.tscn"]

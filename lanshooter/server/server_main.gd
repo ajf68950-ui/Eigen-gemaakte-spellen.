@@ -1,7 +1,7 @@
 extends Node
 ## Startpunt van de dedicated server (headless, geen scherm, geen videokaart nodig).
 ## Instellen via commandoregel (na "--") of omgevingsvariabelen (Docker):
-##   --port=7777          LANSHOOTER_PORT
+##   --port=8832          LANSHOOTER_PORT
 ##   --name="Mijn server" LANSHOOTER_NAME
 
 

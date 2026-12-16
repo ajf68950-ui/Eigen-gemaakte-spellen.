@@ -9,9 +9,9 @@ services:
     container_name: lanshooter-server
     restart: unless-stopped
     ports:
-      - "7777:7777/udp"
+      - "8832:8832/udp"
     environment:
-      LANSHOOTER_PORT: "7777"
+      LANSHOOTER_PORT: "8832"
       LANSHOOTER_NAME: "LanShooter server"
       # Optioneel vaste teamnamen; leeg = "Team 1" / "Team 2"
       LANSHOOTER_TEAM1: ""
