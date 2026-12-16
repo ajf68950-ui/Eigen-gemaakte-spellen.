@@ -40,6 +40,11 @@ var _hud: Label
 
 func _ready() -> void:
 	_visuals = DisplayServer.get_name() != "headless"
+	# Teamkeuze, wapens en schieten (net/combat.gd). Eerst toevoegen, zodat
+	# /root/Game/Combat bestaat voordat er RPC's binnenkomen.
+	var combat: Node = preload("res://net/combat.gd").new()
+	combat.name = "Combat"
+	add_child(combat)
 	_build_test_arena()
 	if Network.is_server:
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -72,7 +77,7 @@ func _process(delta: float) -> void:
 		var p = players[id]
 		if p != local_player:
 			p.interpolate(now)
-	if local_player == null and camera:
+	if local_player == null and camera and not $Combat.is_menu_open():
 		_spectator_fly(delta)
 	_update_hud()
 
@@ -80,14 +85,16 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- server
 
 @rpc("any_peer", "call_remote", "reliable")
-func client_ready(pname: String, spectator: bool) -> void:
+func client_ready(pname: String, _spectator: bool) -> void:
 	if not Network.is_server:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if ready_peers.has(id):
 		return
 	pname = _clean_name(pname, id)
-	var team := SPECTATOR if spectator else _pick_team()
+	# Iedereen begint als toekijker; de speler kiest zelf team + wapen in het
+	# pre-match scherm (Combat.request_team / request_loadout).
+	var team := SPECTATOR
 	infos[id] = {"name": pname, "team": team}
 	ready_peers[id] = true
 	set_team_names.rpc_id(id, team_names)
@@ -277,7 +284,11 @@ func _client_tick(delta: float) -> void:
 	else:
 		move = _read_move()
 		jump = Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A)
-		_pad_look(delta)
+		if $Combat.is_menu_open():
+			move = Vector2.ZERO   # in het team/wapen-scherm niet lopen
+			jump = false
+		else:
+			_pad_look(delta)
 	_input_seq += 1
 	local_player.in_move = move
 	local_player.in_jump = jump
