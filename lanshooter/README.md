@@ -1,0 +1,62 @@
+# Frontline Forge
+
+Eigen LAN-shooter voor onze game-avonden: tot **12 tegen 12**, met toeschouwers,
+eigen server (later als Docker op ZimaOS), website en admin dashboard.
+"Frontline Forge" is een werktitel.
+
+Gemaakt met **Godot 4.8** en de **Compatibility-renderer** (OpenGL 3.3). Daardoor
+draait het ook op oude pc's zonder videokaart, zoals een Dell OptiPlex 3070
+(Intel UHD 630).
+
+## Wat werkt er nu (versie 0.1.0)
+
+- Voorscherm met knoppen: *Testmap spelen*, *Server joinen* (nog uit), *Instellingen*, *Afsluiten*.
+- Instellingenscherm: spelernaam, muis- en controllergevoeligheid, Y-as omkeren,
+  FOV, render-schaal, volledig scherm, V-Sync en volume. Wordt opgeslagen.
+- Menu werkt met muis, toetsenbord en controller (pijltjes/stick + A of Kruisje).
+
+De testmap, de speler en de server komen uit aparte onderdelen die nu gebouwd worden.
+
+## Zo start je het
+
+1. Download **Godot 4.8 stable** (de gewone versie, niet .NET) via
+   <https://godotengine.org/download>. Uitpakken is genoeg, installeren hoeft niet.
+2. Start Godot, klik op **Importeren** en kies het bestand `project.godot` in deze map.
+3. Druk op **F5** (of de afspeelknop rechtsboven) om het spel te starten.
+
+De eerste keer importeert Godot de bestanden; dat duurt even.
+
+### Tips voor oude pc's (OptiPlex 3070)
+
+- Zet in *Instellingen* de **render-schaal** op 0.6 tot 0.75: de wereld wordt dan
+  op lagere resolutie getekend, de menu's blijven scherp.
+- Laat V-Sync aan om haperen te voorkomen.
+
+## Mappenindeling
+
+| Map | Inhoud |
+|---|---|
+| `autoload/` | Globale scripts, o.a. `GameConfig` (instellingen en vaste waarden) |
+| `client/` | Menu's, instellingen, HUD en scorebord |
+| `player/` | Speler: besturing (toetsenbord/muis + Xbox/PlayStation-controller) |
+| `maps/` | Eén submap per map, bv. `maps/testmap/` |
+| `shared/` | Gedeeld door client en server: wapens, teams, rondes, score |
+| `net/` | Netwerkcode (verbinden, hosten, synchroniseren) |
+| `server/` | Dedicated server en Dockerfile |
+| `docker/` | docker-compose voor ZimaOS |
+| `web/` | Website (`site/`) en admin dashboard (`admin/`), los van Godot |
+
+`web/` en `docker/` hebben een `.gdignore`, zodat Godot ze overslaat.
+
+## Exporteren
+
+In `export_presets.cfg` staan drie presets: **Windows**, **Linux** en
+**Linux Server** (headless, zonder graphics, voor Docker). Godot vraagt de
+eerste keer om de *export templates* te downloaden (Editor → Export-sjablonen beheren).
+Builds komen in `build/` en worden niet in git gezet.
+
+## Aannames (graag checken)
+
+- Standaard serverpoort is **8832** (UDP). Maximaal **8 toeschouwers**: gekozen als
+  beginwaarde. Beide staan in `autoload/game_config.gd`.
+- Werktitel *Frontline Forge* kan nog veranderen.
