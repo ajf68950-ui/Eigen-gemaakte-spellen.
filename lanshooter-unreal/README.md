@@ -74,7 +74,7 @@ het spel start op de lege engine-map en bouwt de map in code.
 | Bestand | Wat |
 |---|---|
 | `FFWeapons` | wapentabel (zelfde waarden als Godot `weapons.gd`) |
-| `FFMapBuilder` | map Dagbesteding uit de plattegrond-lijsten, lampen, 12+12 spawns |
+| `FFMapBuilder` | map Dagbesteding uit de plattegrond-lijsten (bron: Godot `layout.json`), buitenterrein, lampen, 12+12 spawns |
 | `FFCharacter` | soldaat: lopen, hurken, sprinten, schieten, headshots, 1e/3e persoon |
 | `FFGameMode` | teams (max 12), respawn 5 s, rondes, teamnamen, admin-opdrachten |
 | `FFGameState` / `FFPlayerState` | teamscores, tijd, killfeed / kills, doden, headshots, schade |
@@ -91,7 +91,10 @@ het spel start op de lege engine-map en bouwt de map in code.
   Standaard staat kwaliteit op **Laag** met 85% resolutie en max 60 fps. Of het echt soepel loopt
   op de OptiPlex moet de test uitwijzen; Unreal 5 is zwaarder dan Godot.
 - Helderheid (belichting) is een gok; mogelijk moet `AutoExposureMinBrightness` in `FFMapBuilder` bij.
-- Nog geen geluid, geen ramen in de buitenmuren, geen bots, geen terugspoelen bij treffers
+- Map bijgewerkt naar de Godot-versie van 16-12 avond (layout.json): uitgangen open (voordeur, nooduitgang bar),
+  kantine 1 deur, ronde erker, buitenterrein met asfalt, schuren, container, auto's, fietsenstalling, bosjes,
+  bomen en hek rondom. Geen adres in de game.
+- Nog geen geluid, geen ramen in de rechte buitenmuren, geen bots, geen terugspoelen bij treffers
   (lag compensation; op LAN merk je dat nauwelijks). Friendly fire staat uit.
 - Klassiek inputsysteem (geen Enhanced Input), omdat dat zonder assets werkt.
 - Headshot = treffer boven 1,42 m vanaf de voeten (bij hurken naar verhouding lager).

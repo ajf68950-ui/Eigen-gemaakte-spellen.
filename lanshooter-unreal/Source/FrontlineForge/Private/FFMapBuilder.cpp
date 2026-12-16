@@ -2,6 +2,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/StaticMesh.h"
@@ -32,9 +33,9 @@ static const TArray<FWallDef>& WallsH()
 		{12.30f, 12.50f, 6.25f, 27.09f, {{7.6f,0},{13.2f,0},{16.6f,0},{19.9f,0},{24.2f,0}}, 0},
 		{20.52f, 20.84f, 0.0f, 27.09f, {}, 1},
 		{16.35f, 16.45f, 27.09f, 30.85f, {{28.97f,2.0f}}, 0},
-		{18.90f, 19.22f, 26.75f, 34.95f, {}, 1},
+		{18.90f, 19.22f, 26.75f, 34.95f, {{28.97f,1.8f}}, 1},   // voordeur (open)
 		{10.40f, 10.60f, 30.85f, 34.61f, {{32.0f,0}}, 0},
-		{10.40f, 10.60f, 34.61f, 47.39f, {{36.4f,1.6f},{40.2f,1.6f}}, 0},
+		{10.40f, 10.60f, 34.61f, 47.39f, {{36.4f,1.6f}}, 0},      // kantine: 1 deur
 		{10.40f, 10.60f, 47.39f, 51.60f, {}, -1},
 		{20.40f, 20.72f, 41.10f, 51.60f, {}, 1},
 		{12.80f, 12.90f, 47.59f, 51.28f, {{50.2f,1.0f}}, 0},
@@ -67,7 +68,7 @@ static const TArray<FWallDef>& WallsV()
 		{30.85f, 31.19f, 10.60f, 18.90f, {{13.0f,0}}, 0},
 		{34.61f, 34.95f, 10.40f, 19.22f, {}, 0},
 		{34.61f, 34.95f, 19.22f, 20.40f, {}, -1},
-		{51.28f, 51.60f, 10.40f, 20.72f, {}, 1},
+		{51.28f, 51.60f, 10.40f, 20.72f, {{15.6f,1.2f}}, 1},     // nooduitgang bar (open)
 		{47.39f, 47.59f, 10.60f, 12.80f, {}, 0},
 	};
 	return W;
@@ -118,9 +119,11 @@ AFFMapBuilder::AFFMapBuilder()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cyl(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sph(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> M(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	CubeMesh = Cube.Object;
 	CylMesh = Cyl.Object;
+	SphereMesh = Sph.Object;
 	BaseMat = M.Object;
 }
 
@@ -151,6 +154,23 @@ UMaterialInterface* AFFMapBuilder::Mat(FName Name)
 		{"grass", FLinearColor(0.05f, 0.10f, 0.03f)},
 		{"skirting", FLinearColor(0.05f, 0.05f, 0.05f)},
 		{"lamp", FLinearColor(1.0f, 0.9f, 0.7f)},
+		{"asphalt", FLinearColor(0.035f, 0.035f, 0.037f)},
+		{"pavement", FLinearColor(0.22f, 0.21f, 0.19f)},
+		{"line_white", FLinearColor(0.7f, 0.7f, 0.68f)},
+		{"shed", FLinearColor(0.16f, 0.17f, 0.16f)},
+		{"shed_blue", FLinearColor(0.05f, 0.10f, 0.22f)},
+		{"container", FLinearColor(0.20f, 0.04f, 0.02f)},
+		{"bush", FLinearColor(0.03f, 0.07f, 0.02f)},
+		{"leaves", FLinearColor(0.04f, 0.09f, 0.02f)},
+		{"trunk", FLinearColor(0.06f, 0.04f, 0.025f)},
+		{"fence", FLinearColor(0.04f, 0.06f, 0.04f)},
+		{"teal", FLinearColor(0.02f, 0.18f, 0.16f)},
+		{"glass_dark", FLinearColor(0.01f, 0.012f, 0.015f)},
+		{"tire", FLinearColor(0.01f, 0.01f, 0.01f)},
+		{"car_white", FLinearColor(0.6f, 0.6f, 0.6f)},
+		{"car_grey", FLinearColor(0.15f, 0.15f, 0.16f)},
+		{"car_black", FLinearColor(0.015f, 0.015f, 0.018f)},
+		{"car_red", FLinearColor(0.35f, 0.02f, 0.02f)},
 	};
 	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BaseMat, this);
 	const FLinearColor* C = Colors.Find(Name);
@@ -252,10 +272,148 @@ void AFFMapBuilder::WallRun(bool bH, float A0, float A1, float B0, float B1, con
 	}
 }
 
+void AFFMapBuilder::Sphere(float X, float Z, float Y, float SX, float SY, float SZ, FName MatName, bool bCollision)
+{
+	const FString Key = FString::Printf(TEXT("sph_%s_%d"), *MatName.ToString(), bCollision ? 1 : 0);
+	UInstancedStaticMeshComponent* C = GetIsm(SphereMesh, Mat(MatName), Key, bCollision);
+	C->AddInstance(FTransform(FRotator::ZeroRotator, W(X, Z, Y), FVector(SX, SZ, SY)), true);
+}
+
+void AFFMapBuilder::RotBox(float CX, float CZ, float YawDeg, float SizeX, float SizeZ, float Y0, float Y1, FName MatName, bool bCollision)
+{
+	const FString Key = FString::Printf(TEXT("box_%s_%d"), *MatName.ToString(), bCollision ? 1 : 0);
+	UInstancedStaticMeshComponent* C = GetIsm(CubeMesh, Mat(MatName), Key, bCollision);
+	C->AddInstance(FTransform(FRotator(0.f, YawDeg, 0.f), W(CX, CZ, (Y0 + Y1) * 0.5f), FVector(SizeX, SizeZ, Y1 - Y0)), true);
+}
+
+void AFFMapBuilder::BuildRoundCorner()
+{
+	// Halve cirkel (erker) ten zuiden van de bar, zelfde als Godot _build_round_corner.
+	const FVector2f C(38.10f, 20.40f);
+	const float R = 3.15f;
+	const int32 Segs = 16;
+	const float Step = PI / Segs;
+	for (int32 i = 0; i < Segs; i++)
+	{
+		const float A = Step * (i + 0.5f);
+		const float Chord = 2.f * (R + 0.2f) * FMath::Sin(Step / 2.f) + 0.03f;
+		const float PX = C.X + FMath::Cos(A) * R, PZ = C.Y + FMath::Sin(A) * R;
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(FMath::Cos(A), -FMath::Sin(A)));
+		const bool bWindow = i > 0 && i < Segs - 1;
+		if (bWindow)
+		{
+			RotBox(PX, PZ, Yaw, Chord, 0.3f, 0.f, 0.9f, "wall_out");
+			RotBox(PX, PZ, Yaw, Chord, 0.3f, 2.35f, PARAPET_H, "wall_out");
+			RotBox(PX, PZ, Yaw, Chord, 0.02f, 0.9f, 2.35f, "glass_dark");          // raam (donker glas, GOK)
+			// Ronde bank langs het raam
+			const float BX = C.X + FMath::Cos(A) * (R - 0.45f), BZ = C.Y + FMath::Sin(A) * (R - 0.45f);
+			RotBox(BX, BZ, Yaw, 2.f * (R - 0.45f) * FMath::Sin(Step / 2.f) + 0.02f, 0.5f, 0.f, 0.48f, "wood_dark");
+		}
+		else
+		{
+			RotBox(PX, PZ, Yaw, Chord, 0.3f, 0.f, PARAPET_H, "wall_out");
+		}
+	}
+	Cylinder(C.X, C.Y, R, -0.12f, -0.003f, "planks");
+	Cylinder(C.X, C.Y, R, WALL_H + 0.003f, WALL_H + 0.25f, "ceiling");
+	Cylinder(C.X, C.Y + 0.9f, 0.45f, 0.f, 0.75f, "wood_dark");                   // ronde tafel
+	Lamp(C.X, C.Y + 0.9f, 1600.f);
+}
+
+void AFFMapBuilder::BuildOutside()
+{
+	// Terrein naar de luchtfoto (zie layout.json "outside"; adres bewust weggelaten).
+	Box(-17.f, -9.f, 78.f, 42.f, -1.f, -0.12f, "grass");
+	const float Paths[][4] = {
+		{-1.6f, -1.6f, 47.59f, 0.0f}, {-1.6f, 0.0f, 0.0f, 24.4f}, {0.0f, 20.84f, 27.09f, 22.4f},
+		{27.09f, 19.22f, 34.61f, 24.4f}, {34.61f, 20.72f, 35.0f, 22.4f}, {41.2f, 20.72f, 53.2f, 22.4f},
+		{47.59f, -1.6f, 53.2f, 10.40f}, {51.60f, 10.40f, 53.2f, 20.72f}, {53.2f, 13.6f, 58.0f, 17.6f},
+		{27.5f, 28.0f, 30.5f, 34.0f}, {35.0f, 22.4f, 41.2f, 24.4f} };
+	for (const auto& P : Paths) Box(P[0], P[1], P[2], P[3], -0.12f, -0.105f, "pavement");
+	const float Asphalt[][4] = {
+		{-15.5f, 11.2f, -1.6f, 39.5f}, {-1.6f, 24.4f, 69.5f, 28.0f}, {-1.6f, 34.0f, 48.5f, 39.5f},
+		{48.5f, 28.0f, 69.5f, 34.5f}, {58.0f, -6.0f, 64.0f, 24.4f}, {64.0f, 9.0f, 69.5f, 15.0f},
+		{70.5f, -9.0f, 77.0f, 42.0f}, {-15.5f, -7.0f, -1.6f, 0.0f}, {-15.5f, 0.0f, -13.8f, 11.2f} };
+	for (const auto& P : Asphalt) Box(P[0], P[1], P[2], P[3], -0.12f, -0.10f, "asphalt");
+	for (int32 i = 0; i < 17; i++) { const float X = i * 2.6f; Box(X - 0.05f, 34.3f, X + 0.05f, 39.2f, -0.10f, -0.095f, "line_white", false); }
+	for (int32 i = 0; i < 9; i++) Box(73.65f, -8.f + i * 5.6f, 73.85f, -5.f + i * 5.6f, -0.10f, -0.095f, "line_white", false);
+
+	// Schuren (center x, z, breedte, diepte, hoogte)
+	const float Sheds[][5] = { {-7.7f, 7.4f, 12.2f, 7.6f, 4.4f}, {-8.85f, 1.9f, 4.7f, 2.9f, 2.6f}, {51.6f, 37.4f, 5.8f, 4.0f, 2.8f}, {57.6f, 37.4f, 5.8f, 4.0f, 2.8f}, {63.6f, 37.4f, 5.8f, 4.0f, 2.8f} };
+	for (int32 i = 0; i < 5; i++)
+	{
+		const auto& S = Sheds[i];
+		Box(S[0] - S[2] / 2, S[1] - S[3] / 2, S[0] + S[2] / 2, S[1] + S[3] / 2, -0.12f, S[4], i == 1 ? FName("shed_blue") : FName("shed"));
+		Box(S[0] - S[2] / 2 - 0.15f, S[1] - S[3] / 2 - 0.15f, S[0] + S[2] / 2 + 0.15f, S[1] + S[3] / 2 + 0.15f, S[4], S[4] + 0.08f, "steel");
+	}
+	Box(48.27f, 1.4f, 50.7f, 5.6f, -0.12f, 2.6f, "container");
+
+	// Auto's en busjes (dekking). Lengte langs z (parkeervakken) of x.
+	auto Car = [this](float X, float Z, bool bAlongZ, FName Color, bool bVan)
+	{
+		const float L = bVan ? 5.0f : 4.4f, Wd = bVan ? 2.0f : 1.8f, H = bVan ? 2.0f : 1.45f;
+		const float HX = (bAlongZ ? Wd : L) / 2, HZ = (bAlongZ ? L : Wd) / 2;
+		Box(X - HX, Z - HZ, X + HX, Z + HZ, 0.25f, bVan ? H : 0.85f, Color);                    // carrosserie
+		if (!bVan) Box(X - HX * (bAlongZ ? 0.92f : 0.55f), Z - HZ * (bAlongZ ? 0.55f : 0.92f), X + HX * (bAlongZ ? 0.92f : 0.55f), Z + HZ * (bAlongZ ? 0.55f : 0.92f), 0.85f, H, "glass_dark");
+		for (int32 sx = -1; sx <= 1; sx += 2) for (int32 sz = -1; sz <= 1; sz += 2)
+			Box(X + sx * HX * 0.8f - 0.12f, Z + sz * HZ * 0.65f - 0.12f, X + sx * HX * 0.8f + 0.12f, Z + sz * HZ * 0.65f + 0.12f, -0.1f, 0.35f, "tire", false);
+	};
+	Car(-8.0f, 22.0f, true, "car_white", true);
+	Car(-11.5f, 31.0f, true, "car_white", true);
+	const float CarX[] = { 1.3f, 3.9f, 9.1f, 11.7f, 16.9f, 22.1f, 32.5f, 35.1f, 40.3f, 45.5f };
+	const TCHAR* CarCol[] = { TEXT("car_grey"), TEXT("car_black"), TEXT("car_white"), TEXT("car_red"), TEXT("car_grey"),
+		TEXT("car_white"), TEXT("car_black"), TEXT("car_grey"), TEXT("car_white"), TEXT("car_red") };
+	for (int32 i = 0; i < 10; i++) Car(CarX[i], 36.9f, true, FName(CarCol[i]), false);
+	Car(42.9f, 36.6f, true, "car_white", true);
+	Car(55.0f, 31.2f, false, "car_grey", false);
+	Car(61.0f, 3.0f, true, "car_black", false);
+
+	// Fietsenstalling (teal dak)
+	Box(11.6f, 22.3f, 18.8f, 24.3f, 2.2f, 2.3f, "teal");
+	for (float X : {11.7f, 15.2f, 18.7f}) for (float Z : {22.4f, 24.2f}) Box(X - 0.05f, Z - 0.05f, X + 0.05f, Z + 0.05f, -0.1f, 2.2f, "steel");
+
+	// Bosjes tussen oprit en parkeerterrein (vaste volgorde, zelfde patroon op elke pc)
+	FRandomStream RS(4711);
+	for (float X = 6.f; X < 48.3f; X += 2.f)
+	{
+		if (X >= 27.f && X <= 31.f) continue;     // looppad
+		const float S1 = 0.9f + RS.FRand() * 0.5f, S2 = 0.8f + RS.FRand() * 0.5f;
+		Sphere(X, 29.3f + RS.FRand(), S1 * 0.4f, S1 * 1.6f, S1 * 1.0f, S1 * 1.6f, "bush");
+		Sphere(X + 1.f, 32.2f + RS.FRand() * 0.8f, S2 * 0.4f, S2 * 1.6f, S2 * 1.0f, S2 * 1.6f, "bush");
+	}
+	for (float Z : {10.6f, 12.0f, 19.0f, 20.6f}) { Sphere(54.6f, Z, 0.4f, 1.6f, 1.0f, 1.6f, "bush"); Sphere(56.6f, Z + 0.7f, 0.35f, 1.4f, 0.9f, 1.4f, "bush"); }
+	for (float X : {1.0f, 3.2f, 5.4f, 8.2f, 43.0f, 45.2f, 47.4f, 49.6f}) Sphere(X, 21.7f, 0.25f, 0.9f, 0.6f, 0.9f, "bush", false);
+
+	// Bomen langs de randen
+	const float Trees[][3] = { {-14, -5, 7.0f}, {-4, -5.5f, 6.0f}, {8, -6, 7.5f}, {20, -5.5f, 6.5f}, {32, -6, 7.0f}, {44, -5.5f, 6.5f}, {54, -6, 7.0f},
+		{66.5f, -5, 7.5f}, {66.8f, 6, 6.5f}, {66.8f, 20, 7.0f}, {-14, 14, 6.0f}, {-14.2f, 37, 7.0f}, {3, 30.5f, 5.5f}, {24.5f, 31, 6.0f}, {47, 31.5f, 6.5f}, {67, 37.5f, 6.0f} };
+	for (const auto& T : Trees)
+	{
+		Cylinder(T[0], T[1], 0.18f, -0.12f, T[2] * 0.55f, "trunk");
+		Sphere(T[0], T[1], T[2] * 0.68f, T[2] * 0.62f, T[2] * 0.55f, T[2] * 0.62f, "leaves", false);
+		Sphere(T[0] + 0.6f, T[1] - 0.4f, T[2] * 0.85f, T[2] * 0.42f, T[2] * 0.4f, T[2] * 0.42f, "leaves", false);
+	}
+
+	// Hek rondom (2 m, houdt spelers op het terrein)
+	const float FH = 2.0f;
+	Box(-15.6f, -7.65f, 69.6f, -7.55f, -0.12f, FH, "fence");
+	Box(-15.6f, 40.15f, 69.6f, 40.25f, -0.12f, FH, "fence");
+	Box(-15.65f, -7.6f, -15.55f, 40.2f, -0.12f, FH, "fence");
+	Box(69.55f, -7.6f, 69.65f, 40.2f, -0.12f, FH, "fence");
+
+	// Lantaarnpalen en bankjes
+	for (const FVector2f P : { FVector2f(-2.4f, 23.6f), FVector2f(20.0f, 28.6f), FVector2f(36.0f, 28.6f), FVector2f(57.5f, 24.0f), FVector2f(57.5f, 0.0f), FVector2f(-2.4f, -2.4f), FVector2f(24.0f, -2.4f) })
+	{
+		Cylinder(P.X, P.Y, 0.06f, -0.12f, 4.5f, "steel");
+		Box(P.X - 0.25f, P.Y - 0.12f, P.X + 0.25f, P.Y + 0.12f, 4.45f, 4.6f, "steel");
+	}
+	Box(23.2f, 23.4f, 24.8f, 23.8f, 0.f, 0.45f, "wood_dark");
+	Box(11.2f, -2.8f, 12.8f, -2.4f, 0.f, 0.45f, "wood_dark");
+}
+
 void AFFMapBuilder::Build()
 {
 	// Grond buiten + vloeren per kamer
-	Box(-20.f, -20.f, 72.f, 41.f, -0.3f, -0.12f, "grass");
 	for (const FRoomDef& R : Rooms())
 	{
 		Box(R.X0, R.Z0, R.X1, R.Z1, -0.12f, 0.f, FName(R.Floor));
@@ -264,9 +422,9 @@ void AFFMapBuilder::Build()
 	// Muren
 	for (const FWallDef& D : WallsH()) WallRun(true, D.A0, D.A1, D.B0, D.B1, D.Doors, D.Outside);
 	for (const FWallDef& D : WallsV()) WallRun(false, D.A0, D.A1, D.B0, D.B1, D.Doors, D.Outside);
-	// Gesloten buitendeuren (alleen beeld)
-	Box(28.07f, 18.88f, 29.87f, 19.24f, 0.f, DOOR_H, "steel");
-	Box(51.26f, 14.3f, 51.62f, 15.3f, 0.f, DOOR_H, "steel");
+	// Ronde erker (halve cirkel ten zuiden van de bar) + buitenterrein
+	BuildRoundCorner();
+	BuildOutside();
 	// Plafond / dak
 	for (const auto& R : RoofRects) Box(R[0], R[1], R[2], R[3], WALL_H, WALL_H + 0.25f, "ceiling");
 
@@ -314,11 +472,18 @@ void AFFMapBuilder::Build()
 	Sun->SetMobility(EComponentMobility::Movable);
 	Sun->SetupAttachment(RootComponent);
 	Sun->SetWorldRotation(FRotator(-40.f, 35.f, 0.f));
-	Sun->SetIntensity(6.f);
+	Sun->SetIntensity(10.f);   // GOK: laag gehouden i.v.m. vaste belichting binnen
+	Sun->SetAtmosphereSunLight(true);
 	Sun->SetLightColor(FLinearColor(1.f, 0.92f, 0.8f));
 	Sun->SetCastShadows(false);
 	Sun->RegisterComponent();
 	AddInstanceComponent(Sun);
+
+	// Lucht (nu je naar buiten kunt). Goedkoop genoeg voor de UHD 630.
+	USkyAtmosphereComponent* Sky = NewObject<USkyAtmosphereComponent>(this);
+	Sky->SetupAttachment(RootComponent);
+	Sky->RegisterComponent();
+	AddInstanceComponent(Sky);
 
 	// Belichting vastzetten zodat binnen en buiten niet steeds verspringt.
 	FActorSpawnParameters P;
@@ -360,7 +525,7 @@ TArray<FTransform> AFFMapBuilder::GetSpawns(uint8 Team)
 	{
 		for (float Z : {12.8f, 14.3f, 15.8f, 17.3f})
 			for (float X : {41.0f, 42.6f, 44.2f})
-				Out.Add(FTransform(FRotator(0.f, 180.f, 0.f), W(X, Z, 0.95f)));  // kijkt naar het westen (gang)
+				Out.Add(FTransform(FRotator(0.f, -90.f, 0.f), W(X, Z, 0.95f)));  // kijkt naar het noorden (zelfde als Godot)
 	}
 	return Out;
 }
