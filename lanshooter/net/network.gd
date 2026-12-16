@@ -17,6 +17,7 @@ var port := DEFAULT_PORT
 var server_name := "LanShooter server"
 var player_name := "Speler"
 var want_spectator := false
+var wanted_team_name := ""        # optioneel: eigen naam voor je team
 var bot_mode := false               # testmodus: client loopt zelf rondjes en logt wat hij ziet
 
 

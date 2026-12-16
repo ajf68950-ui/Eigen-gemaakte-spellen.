@@ -13,6 +13,9 @@ services:
     environment:
       LANSHOOTER_PORT: "7777"
       LANSHOOTER_NAME: "LanShooter server"
+      # Optioneel vaste teamnamen; leeg = "Team 1" / "Team 2"
+      LANSHOOTER_TEAM1: ""
+      LANSHOOTER_TEAM2: ""
     # Ruim voldoende voor 12 vs 12 (GOK, meten zodra er echte maps zijn)
     mem_limit: 1g
     cpus: 2

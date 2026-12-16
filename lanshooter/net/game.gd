@@ -5,7 +5,13 @@ extends Node3D
 
 const NetPlayer := preload("res://net/net_player.gd")
 const SPECTATOR := -1
-const TEAM_NAMES := ["Rood", "Blauw"]
+const DEFAULT_TEAM_NAMES := ["Team 1", "Team 2"]
+const TEAM_NAME_MAX := 24
+
+## Teamnamen. Standaard "Team 1" en "Team 2". Een speler mag de naam van zijn
+## eigen team kiezen zolang die nog standaard is (GOK: voorkomt heen-en-weer
+## hernoemen). Een admin kan altijd een naam toewijzen via admin_set_team_name().
+var team_names: Array = DEFAULT_TEAM_NAMES.duplicate()
 const TEAM_COLORS := [Color(0.85, 0.25, 0.2), Color(0.25, 0.45, 0.95)]
 const MOUSE_SENS := 0.0025
 const PAD_LOOK_SPEED := 3.0
@@ -37,11 +43,18 @@ func _ready() -> void:
 	_build_test_arena()
 	if Network.is_server:
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+		# Vooraf ingestelde namen (Docker: LANSHOOTER_TEAM1 / LANSHOOTER_TEAM2)
+		for t in 2:
+			var preset := OS.get_environment("LANSHOOTER_TEAM%d" % (t + 1))
+			if preset != "":
+				team_names[t] = _clean_team_name(preset, t)
 		print("[server] wereld geladen, wacht op spelers")
 	else:
 		multiplayer.server_disconnected.connect(_on_server_lost)
 		_setup_client_view()
 		client_ready.rpc_id(1, Network.player_name, Network.want_spectator)
+		if Network.wanted_team_name != "":
+			request_team_name.rpc_id(1, Network.wanted_team_name)
 
 
 func _physics_process(delta: float) -> void:
@@ -77,6 +90,7 @@ func client_ready(pname: String, spectator: bool) -> void:
 	var team := SPECTATOR if spectator else _pick_team()
 	infos[id] = {"name": pname, "team": team}
 	ready_peers[id] = true
+	set_team_names.rpc_id(id, team_names)
 
 	# Nieuwe peer krijgt eerst iedereen die er al is.
 	for other in infos:
@@ -126,7 +140,7 @@ func _server_tick(delta: float) -> void:
 		for id in infos:
 			var t: int = infos[id].team
 			counts[2 if t == SPECTATOR else t] += 1
-		print("[server] Rood %d - Blauw %d - spectators %d" % counts)
+		print("[server] %s %d - %s %d - spectators %d" % [team_names[0], counts[0], team_names[1], counts[1], counts[2]])
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -138,6 +152,40 @@ func _on_peer_disconnected(id: int) -> void:
 	_remove_player(id)
 	for peer in ready_peers:
 		despawn_remote.rpc_id(peer, id)
+
+
+## Speler vraagt een eigen naam voor zijn team.
+@rpc("any_peer", "call_remote", "reliable")
+func request_team_name(new_name: String) -> void:
+	if not Network.is_server:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if not infos.has(id) or infos[id].team == SPECTATOR:
+		return
+	var t: int = infos[id].team
+	if team_names[t] != DEFAULT_TEAM_NAMES[t]:
+		print("[server] %s wil team hernoemen, maar het heeft al een naam" % infos[id].name)
+		return
+	_apply_team_name(t, new_name, infos[id].name)
+
+
+## Voor het admin panel (later): wijst altijd een naam toe, ook als het team al
+## een naam heeft. Lege naam = terug naar standaard.
+func admin_set_team_name(team: int, new_name: String) -> void:
+	if Network.is_server and team >= 0 and team < 2:
+		_apply_team_name(team, new_name, "admin")
+
+
+func _apply_team_name(t: int, new_name: String, by: String) -> void:
+	team_names[t] = _clean_team_name(new_name, t)
+	print("[server] team %d heet nu '%s' (door %s)" % [t + 1, team_names[t], by])
+	for peer in ready_peers:
+		set_team_names.rpc_id(peer, team_names)
+
+
+func _clean_team_name(n: String, t: int) -> String:
+	n = n.strip_edges().left(TEAM_NAME_MAX)
+	return n if n != "" else DEFAULT_TEAM_NAMES[t]
 
 
 func _pick_team() -> int:
@@ -180,6 +228,11 @@ func spawn_remote(id: int, pname: String, team: int, pos: Vector3) -> void:
 		camera.transform = Transform3D.IDENTITY
 	else:
 		p.push_snapshot(Time.get_ticks_msec() / 1000.0, pos, 0.0)
+
+
+@rpc("authority", "call_remote", "reliable")
+func set_team_names(names: Array) -> void:
+	team_names = names
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -335,7 +388,7 @@ func _remove_player(id: int) -> void:
 
 
 func _team_label(team: int) -> String:
-	return "spectator" if team == SPECTATOR else "team " + TEAM_NAMES[team]
+	return "spectator" if team == SPECTATOR else str(team_names[team])
 
 
 func _spawn_point(team: int) -> Vector3:
