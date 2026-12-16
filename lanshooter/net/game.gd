@@ -3,7 +3,7 @@ extends Node3D
 ## elke client. De root-node heet altijd "Game" zodat RPC's aan beide kanten
 ## hetzelfde pad (/root/Game) hebben.
 
-const NetPlayerScript := preload("res://net/net_player.gd")
+const NetPlayer := preload("res://net/net_player.gd")
 const SPECTATOR := -1
 const TEAM_NAMES := ["Rood", "Blauw"]
 const TEAM_COLORS := [Color(0.85, 0.25, 0.2), Color(0.25, 0.45, 0.95)]
@@ -21,7 +21,7 @@ var _status_timer := 0.0
 var _visuals := true
 
 # Client
-var local_player: CharacterBody3D
+var local_player: NetPlayer
 var camera: Camera3D
 var my_team := SPECTATOR
 var _input_seq := 0
@@ -173,7 +173,7 @@ func spawn_remote(id: int, pname: String, team: int, pos: Vector3) -> void:
 	if mine:
 		local_player = p
 		p.is_local = true
-		var body := p.get_node_or_null("Body")
+		var body: Node3D = p.get_node_or_null("Body")
 		if body:
 			body.visible = false   # eerste persoon: eigen lijf niet zien
 		camera.reparent(p.head, false)
@@ -316,9 +316,8 @@ func _on_server_lost() -> void:
 
 # ---------------------------------------------------------------- gedeeld
 
-func _create_player(id: int, pname: String, team: int, pos: Vector3) -> CharacterBody3D:
-	var p := CharacterBody3D.new()
-	p.set_script(NetPlayerScript)
+func _create_player(id: int, pname: String, team: int, pos: Vector3) -> NetPlayer:
+	var p := NetPlayer.new()
 	p.setup(id, pname, team, TEAM_COLORS[team], _visuals)
 	add_child(p)
 	p.global_position = pos

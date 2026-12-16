@@ -100,9 +100,9 @@ func interpolate(now: float) -> void:
 		var a: Array = _snaps[i]
 		var b: Array = _snaps[i + 1]
 		if render_t >= a[0] and render_t <= b[0]:
-			var w := (render_t - a[0]) / maxf(b[0] - a[0], 0.0001)
+			var w: float = (render_t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001)
 			global_position = (a[1] as Vector3).lerp(b[1], w)
-			rotation.y = lerp_angle(a[2], b[2], w)
+			rotation.y = lerp_angle(float(a[2]), float(b[2]), w)
 			return
 	var last: Array = _snaps[-1]
 	global_position = last[1]
