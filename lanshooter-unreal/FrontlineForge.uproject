@@ -1,0 +1,17 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "Frontline Forge - LAN shooter (Unreal-versie)",
+	"Modules": [
+		{
+			"Name": "FrontlineForge",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{ "Name": "ModelingToolsEditorMode", "Enabled": false }
+	],
+	"TargetPlatforms": [ "Windows", "Linux" ]
+}
