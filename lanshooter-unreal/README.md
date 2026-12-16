@@ -10,14 +10,14 @@ Unreal bij de hand (de laptop was offline). Reken op een paar compileerfouten bi
 de eerste keer bouwen; stuur die naar Claude, dan worden ze opgelost.
 
 ## Wat je eerst installeert (eenmalig)
-1. **Epic Games Launcher** → tabblad Unreal Engine → Library → **Unreal Engine 5.8** installeren
+1. **Epic Games Launcher** → tabblad Unreal Engine → Library → **Unreal Engine 5.9** installeren
    (~40 GB). Bij "Options" mag je Android/iOS uitvinken.
 2. **Visual Studio 2022 Community** met de workload **"Game development with C++"**
    (en in "Individual components": de nieuwste Windows SDK en .NET). Nodig omdat dit een
    C++-project is.
 3. Zet deze map op `A:\Claude Games\lanshooter-unreal`.
 4. Dubbelklik `Scripts\Open-editor.bat`. De eerste keer duurt bouwen + shaders lang (10-30 min).
-   Staat Unreal niet in `C:\Program Files\Epic Games\UE_5.8`? Zet dan eerst
+   Staat Unreal niet in `C:\Program Files\Epic Games\UE_5.9`? Zet dan eerst
    `set UE_ROOT=...` of pas de regel in de .bat aan.
 
 ## Spelen
@@ -84,7 +84,7 @@ het spel start op de lege engine-map en bouwt de map in code.
 | `FFGameInstance` | profiel opslaan (naam, karakter, instellingen), hosten/verbinden |
 
 ## Gokken en wat nog niet af is
-- **Niet getest/gecompileerd** (zie boven). Unreal-versie 5.8 is de nieuwste op dit moment.
+- **Niet getest/gecompileerd** (zie boven). Unreal-versie 5.9 (staat op de laptop).
 - Grafisch is dit "fase 1": map en soldaat zijn opgebouwd uit gladde basisvormen met effen
   kleuren. Echte modellen/texturen (bijv. gratis van Fab/Quixel) en animaties zijn fase 2.
 - Licht: geen Lumen/Nanite/virtuele schaduwen, zodat het op een Intel UHD 630 kan draaien.
