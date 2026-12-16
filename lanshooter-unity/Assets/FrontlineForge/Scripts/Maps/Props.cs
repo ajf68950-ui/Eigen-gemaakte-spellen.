@@ -413,14 +413,14 @@ namespace FF
 
         public static void Hedge(MapKit k, Matrix4x4 t, float length, float h = 1.2f)
         {
-            k.Box(t, V(0, h / 2f, 0), V(length, h, 0.8f), "leaves_dark", 0, 0.25f, true);
+            k.Box(t, V(0, h / 2f, 0), V(length, h, 0.8f), "leaves_dark", 1, 0.25f, true);
         }
 
         public static void ParkBench(MapKit k, Matrix4x4 t)
         {
-            for (int i = 0; i < 3; i++) k.Box(t, V(0, 0.45f, -0.15f + i * 0.15f), V(1.6f, 0.03f, 0.12f), "wood", 1);
-            for (int i = 0; i < 2; i++) k.Box(t, V(0, 0.7f + i * 0.15f, -0.27f), V(1.6f, 0.1f, 0.03f), "wood", 1);
-            foreach (int sx in new[] { -1, 1 }) k.Box(t, V(sx * 0.7f, 0.42f, -0.05f), V(0.05f, 0.84f, 0.5f), "black", 1);
+            for (int i = 0; i < 3; i++) k.Box(t, V(0, 0.45f, -0.15f + i * 0.15f), V(1.6f, 0.03f, 0.12f), "wood", 1, 0.01f);
+            for (int i = 0; i < 2; i++) k.Box(t, V(0, 0.7f + i * 0.15f, -0.27f), V(1.6f, 0.1f, 0.03f), "wood", 1, 0.01f);
+            foreach (int sx in new[] { -1, 1 }) k.Box(t, V(sx * 0.7f, 0.42f, -0.05f), V(0.05f, 0.84f, 0.5f), "black", 1, 0.01f);
             k.Collide(At(t, V(0, 0.4f, 0)), V(1.6f, 0.8f, 0.5f));
         }
 
@@ -447,6 +447,113 @@ namespace FF
                 k.Box(bt, V(0, 0.9f, 0.42f), V(0.5f, 0.03f, 0.03f), "chrome", 2);
             }
             k.Box(t, V(0, 0.15f, 0), V(count * 0.7f, 0.04f, 0.08f), "metal", 1);
+        }
+
+        // ------------------------------------------------------------ buiten (luchtfoto)
+
+        static Matrix4x4 Wheel(float x, float y, float z) => MapKit.Move(V(x, y, z)) * MapKit.Rot(GForward, Mathf.PI / 2f);
+
+        /// <summary>Auto (voorkant naar +Z). Lengte ~4,3 m. Goede dekking.</summary>
+        public static void Car(MapKit k, Matrix4x4 t, string paint = "car_grey")
+        {
+            k.Box(t, V(0, 0.55f, 0), V(1.78f, 0.62f, 4.3f), paint, 1, 0.12f, true);
+            k.Box(t, V(0, 1.08f, -0.25f), V(1.6f, 0.5f, 2.2f), paint, 1, 0.15f);
+            k.Box(t, V(0, 1.08f, -0.25f), V(1.62f, 0.42f, 2.0f), "glass", 1);
+            k.Box(t, V(0, 1.08f, -0.25f), V(1.55f, 0.44f, 2.22f), "black", 2);
+            foreach (int sx in new[] { -1, 1 })
+            {
+                foreach (int sz in new[] { -1, 1 })
+                {
+                    var w = Wheel(sx * 0.8f, 0.32f, sz * 1.35f);
+                    k.Cyl(t * w, Vector3.zero, 0.32f, 0.32f, 0.22f, "black", 1, 12);
+                    k.Cyl(t * w, V(0, sx * 0.115f, 0), 0.18f, 0.18f, 0.01f, "chrome", 2, 10);
+                }
+                k.Box(t, V(sx * 0.62f, 0.62f, 2.15f), V(0.3f, 0.12f, 0.02f), "lamp", 2);
+                k.Box(t, V(sx * 0.62f, 0.65f, -2.15f), V(0.3f, 0.1f, 0.02f), "red", 2);
+            }
+            k.Box(t, V(0, 0.35f, 2.17f), V(1.6f, 0.2f, 0.06f), "plastic", 2, 0.02f);
+            k.Box(t, V(0, 0.35f, -2.17f), V(1.6f, 0.2f, 0.06f), "plastic", 2, 0.02f);
+        }
+
+        /// <summary>Bestelbus (voorkant naar +Z). Lengte ~5 m.</summary>
+        public static void Van(MapKit k, Matrix4x4 t, string paint = "car_white")
+        {
+            k.Box(t, V(0, 1.2f, -0.35f), V(1.95f, 1.9f, 4.0f), paint, 1, 0.1f, true);
+            k.Box(t, V(0, 0.75f, 2.05f), V(1.9f, 1.0f, 0.9f), paint, 1, 0.15f, true);
+            k.Box(t, V(0, 1.55f, 1.62f), V(1.85f, 0.6f, 0.06f), "glass", 1);
+            foreach (int sx in new[] { -1, 1 })
+            {
+                foreach (int sz in new[] { -1, 1 })
+                    k.Cyl(t * Wheel(sx * 0.85f, 0.35f, sz * 1.6f), Vector3.zero, 0.35f, 0.35f, 0.24f, "black", 1, 12);
+                k.Box(t, V(sx * 0.7f, 0.85f, 2.5f), V(0.3f, 0.14f, 0.02f), "lamp", 2);
+                k.Box(t, V(sx * 0.99f, 1.55f, 1.2f), V(0.02f, 0.5f, 0.7f), "glass", 2);
+            }
+        }
+
+        /// <summary>Schuur met golfplaat en een dichte garagedeur (voorkant naar +Z).</summary>
+        public static void Shed(MapKit k, Matrix4x4 t, float w, float d, float h, string wall = "corrugated")
+        {
+            k.Box(t, V(0, h / 2f, 0), V(w, h, d), wall, 0, 0f, true);
+            k.Box(t, V(0, h + 0.06f, 0), V(w + 0.4f, 0.12f, d + 0.4f), "metal", 0, 0.02f);
+            k.Box(t, V(0, 0.1f, 0), V(w + 0.02f, 0.2f, d + 0.02f), "trim", 1);
+            float dw = Mathf.Min(3.0f, w * 0.6f);
+            float dh = Mathf.Min(2.6f, h - 0.3f);
+            k.Box(t, V(0, dh / 2f, d / 2f + 0.03f), V(dw, dh, 0.05f), "door", 1);
+            for (int i = 0; i < 8; i++)
+                k.Box(t, V(0, 0.3f + i * 0.3f, d / 2f + 0.06f), V(dw - 0.05f, 0.02f, 0.02f), "trim", 2);
+        }
+
+        /// <summary>Container / witte opslagunit.</summary>
+        public static void Container(MapKit k, Matrix4x4 t, float w = 6.0f, float d = 2.45f, float h = 2.6f)
+        {
+            k.Box(t, V(0, h / 2f, 0), V(w, h, d), "plastic_white", 0, 0.03f, true);
+            int n = (int)(w / 0.3f);
+            for (int i = 0; i < n; i++)
+            {
+                float x = -w / 2f + 0.15f + i * 0.3f;
+                k.Box(t, V(x, h / 2f, d / 2f + 0.02f), V(0.12f, h - 0.2f, 0.04f), "plastic_white", 2);
+                k.Box(t, V(x, h / 2f, -d / 2f - 0.02f), V(0.12f, h - 0.2f, 0.04f), "plastic_white", 2);
+            }
+        }
+
+        /// <summary>Struik (los), radius ~r.</summary>
+        public static void Bush(MapKit k, Matrix4x4 t, float r = 1.0f)
+        {
+            k.Sphere(t, V(0, r * 0.7f, 0), V(r, r * 0.8f, r), "leaves_dark", 1, 4, 8);
+            k.Sphere(t, V(r * 0.4f, r * 1.0f, r * 0.2f), V(r * 0.7f, r * 0.6f, r * 0.7f), "leaves", 1, 4, 7);
+            k.CollideCyl(At(t, V(0, r * 0.75f, 0)), r * 0.8f, r * 1.5f);
+        }
+
+        /// <summary>Hek (lengte langs lokale X): palen, liggers en dunne spijlen.</summary>
+        public static void Fence(MapKit k, Matrix4x4 t, float length, float h = 2.0f)
+        {
+            int posts = Mathf.CeilToInt(length / 2.5f);
+            for (int i = 0; i <= posts; i++)
+            {
+                float x = -length / 2f + length * i / posts;
+                k.Cyl(t, V(x, h / 2f, 0), 0.04f, 0.04f, h, "car_grey", 1, 6);
+            }
+            foreach (float y in new[] { 0.1f, h / 2f, h - 0.05f })
+                k.Box(t, V(0, y, 0), V(length, 0.04f, 0.04f), "car_grey", 1);
+            int bars = (int)(length / 0.25f);
+            for (int i = 0; i < bars; i++)
+                k.Box(t, V(-length / 2f + 0.125f + i * 0.25f, h / 2f, 0), V(0.012f, h - 0.15f, 0.012f), "car_grey", 1);
+            k.Collide(At(t, V(0, h, 0)), V(length, h * 2f, 0.2f));
+        }
+
+        /// <summary>Fietsenstalling met (teal) dak, lengte langs X, open naar +Z.</summary>
+        public static void BikeShelter(MapKit k, Matrix4x4 t, float length = 7.0f)
+        {
+            int n = (int)(length / 2.3f) + 1;
+            for (int i = 0; i < n; i++)
+            {
+                float x = -length / 2f + length * i / (n - 1);
+                k.Cyl(t, V(x, 1.1f, -0.9f), 0.05f, 0.05f, 2.2f, "metal", 1, 8, true);
+            }
+            k.Box(t, V(0, 2.25f, -0.2f), V(length + 0.3f, 0.08f, 2.0f), "teal", 1, 0.02f);
+            k.Box(t, V(0, 1.1f, -1.0f), V(length, 2.2f, 0.03f), "glass", 1);
+            for (int i = 0; i < (int)(length / 0.8f); i++)
+                k.Box(t, V(-length / 2f + 0.4f + i * 0.8f, 0.4f, -0.3f), V(0.03f, 0.8f, 0.6f), "metal", 2);
         }
     }
 }

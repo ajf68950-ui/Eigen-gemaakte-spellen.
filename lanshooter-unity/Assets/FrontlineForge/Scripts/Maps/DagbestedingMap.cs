@@ -14,7 +14,7 @@ namespace FF
     {
         public override string Id => "dagbesteding";
         public override string DisplayName => "Dagbesteding";
-        public override string Description => "Binnenmap naar de plattegrond: gangen, zalen, kantoren, toiletten en een bar. Team 1 start in kamer 1 (noordwest), Team 2 in de bar (oost).";
+        public override string Description => "Naar de plattegrond: gangen, zalen, kantoren, toiletten en een bar, plus buitenterrein met auto's, schuren en hek. Team 1 start in kamer 1 (noordwest), Team 2 in de bar (oost).";
 
         const float OX = 25.8f, OZ = 10.42f;
         const float WALL_H = 3.0f;     // GOK: plafondhoogte staat niet op de tekening
@@ -45,9 +45,9 @@ namespace FF
             new Wall(12.30f, 12.50f, 6.25f, 27.09f, new[] { D(7.6f), D(13.2f), D(16.6f), D(19.9f), D(24.2f) }, 0),
             new Wall(20.52f, 20.84f, 0.0f, 27.09f, No, 1),
             new Wall(16.35f, 16.45f, 27.09f, 30.85f, new[] { D(28.97f, 2.0f) }, 0),
-            new Wall(18.90f, 19.22f, 26.75f, 34.95f, No, 1),
+            new Wall(18.90f, 19.22f, 26.75f, 34.95f, new[] { D(28.97f, 1.8f) }, 1),   // voordeur (open, naar buiten)
             new Wall(10.40f, 10.60f, 30.85f, 34.61f, new[] { D(32.0f) }, 0),
-            new Wall(10.40f, 10.60f, 34.61f, 47.39f, new[] { D(36.4f, 1.6f), D(40.2f, 1.6f) }, 0),
+            new Wall(10.40f, 10.60f, 34.61f, 47.39f, new[] { D(36.4f, 1.6f) }, 0),   // kantine: één deur (feedback Aljan)
             new Wall(10.40f, 10.60f, 47.39f, 51.60f, No, -1),
             new Wall(20.40f, 20.72f, 41.10f, 51.60f, No, 1),
             new Wall(12.80f, 12.90f, 47.59f, 51.28f, new[] { D(50.2f, 1.0f, -1) }, 0),
@@ -78,17 +78,15 @@ namespace FF
             new Wall(30.85f, 31.19f, 10.60f, 18.90f, new[] { D(13.0f) }, 0),
             new Wall(34.61f, 34.95f, 10.40f, 19.22f, No, 0),
             new Wall(34.61f, 34.95f, 19.22f, 20.40f, No, -1),
-            new Wall(51.28f, 51.60f, 10.40f, 20.72f, No, 1),
+            new Wall(51.28f, 51.60f, 10.40f, 20.72f, new[] { D(15.6f, 1.2f) }, 1),   // nooduitgang bar (open)
             new Wall(47.39f, 47.59f, 10.60f, 12.80f, No, 0),
         };
 
-        // Dichte buitendeuren (alleen beeld): horizontaal?, a0, a1, midden, breedte
+        // Dichte buitendeuren (alleen beeld): horizontaal?, a0, a1, midden, breedte.
+        // Leeg: op verzoek van Aljan zijn de buitendeuren open, zodat je om het pand heen kunt.
         static readonly (bool h, float a0, float a1, float c, float w)[] ClosedDoors =
-        {
-            (true, 18.90f, 19.22f, 28.97f, 1.8f),
-            (false, 51.28f, 51.60f, 14.8f, 1.0f),
-        };
-        static readonly float[] GlassDoorWalls = { 15.95f, 18.67f, 16.35f, 10.40f };
+            new (bool h, float a0, float a1, float c, float w)[0];
+        static readonly float[] GlassDoorWalls = { 15.95f, 18.67f, 16.35f, 10.40f, 18.90f, 51.28f };
 
         struct Room { public float X0, Z0, X1, Z1; public string Floor; public Vector2[] Lamps; }
         static Room R(float x0, float z0, float x1, float z1, string floor, params float[] lamps)
@@ -136,6 +134,8 @@ namespace FF
         static readonly Color LampColor = new Color(1.0f, 0.80f, 0.58f);
 
         MapKit _k;
+        /// <summary>Dichte muurstukken (geen deur/raam): voor het ophangen van spullen.</summary>
+        readonly List<(bool h, float a0, float a1, float b0, float b1)> _solidWalls = new List<(bool, float, float, float, float)>();
 
         // ------------------------------------------------------------ helpers
 
@@ -164,6 +164,7 @@ namespace FF
         protected override void BuildInto(MapKit kit, Transform root, bool visuals)
         {
             _k = kit;
+            _solidWalls.Clear();
             BuildOutside();
             BuildFloors();
             foreach (var w in WallsH) BuildWall(true, w);
@@ -175,11 +176,11 @@ namespace FF
             BuildBar();
             Furnish();
             DecorateWalls();
-            // Onzichtbare grens zodat niemand over de heg/het dak kan
-            _k.Collide(MapKit.TRS(W(26f, -11.5f, 3f), 0), new Vector3(82, 6, 1));
-            _k.Collide(MapKit.TRS(W(26f, 33.5f, 3f), 0), new Vector3(82, 6, 1));
-            _k.Collide(MapKit.TRS(W(-13.5f, 11f, 3f), 0), new Vector3(1, 6, 48));
-            _k.Collide(MapKit.TRS(W(65.5f, 11f, 3f), 0), new Vector3(1, 6, 48));
+            // Onzichtbare grens langs het hek, zodat niemand eroverheen kan
+            _k.Collide(MapKit.TRS(W(27.0f, -7.6f, 4f), 0), new Vector3(86, 8, 0.4f));
+            _k.Collide(MapKit.TRS(W(27.0f, 40.2f, 4f), 0), new Vector3(86, 8, 0.4f));
+            _k.Collide(MapKit.TRS(W(-15.6f, 16.3f, 4f), 0), new Vector3(0.4f, 8, 48.2f));
+            _k.Collide(MapKit.TRS(W(69.6f, 16.3f, 4f), 0), new Vector3(0.4f, 8, 48.2f));
 
             // Spawns (zelfde plekken als dagbesteding_world.tscn, z gespiegeld)
             float[] t1x = { -24.3f, -22.6f, -20.9f }, t1z = { -8.42f, -7.02f, -5.62f, -4.22f };
@@ -192,31 +193,95 @@ namespace FF
 
         void BuildOutside()
         {
-            PBox(-14.0f, -12.0f, 66.0f, 34.0f, -1.0f, 0.0f, "grass", 0, true);
+            // Terrein naar de luchtfoto (adres bewust weggelaten). Gras met botsing,
+            // hek rondom, straat oostelijk buiten het hek.
+            PBox(-17.0f, -9.0f, 78.0f, 42.0f, -1.0f, 0.0f, "grass", 0, true);
             float[][] paths =
             {
-                new[] { -1.6f, -1.6f, 49.2f, 0.0f }, new[] { -1.6f, 0.0f, 0.0f, 22.4f }, new[] { 0.0f, 20.84f, 27.09f, 22.4f },
-                new[] { 27.09f, 19.22f, 34.61f, 22.4f }, new[] { 34.61f, 20.72f, 53.2f, 22.4f }, new[] { 47.59f, -1.6f, 53.2f, 10.40f },
-                new[] { 51.60f, 10.40f, 53.2f, 20.72f }, new[] { 27.5f, 22.4f, 30.5f, 34.0f },
+                new[] { -1.6f, -1.6f, 47.59f, 0.0f }, new[] { -1.6f, 0.0f, 0.0f, 24.4f }, new[] { 0.0f, 20.84f, 27.09f, 22.4f },
+                new[] { 27.09f, 19.22f, 34.61f, 24.4f }, new[] { 34.61f, 20.72f, 35.0f, 22.4f }, new[] { 41.2f, 20.72f, 53.2f, 22.4f },
+                new[] { 47.59f, -1.6f, 53.2f, 10.40f }, new[] { 51.60f, 10.40f, 53.2f, 20.72f },
+                new[] { 53.2f, 13.6f, 58.0f, 17.6f },     // nooduitgang bar naar de oostoprit
+                new[] { 27.5f, 28.0f, 30.5f, 34.0f },     // looppad door de bosjes naar het parkeerterrein
             };
             foreach (var p in paths) PBoxSplit(p[0], p[1], p[2], p[3], 0.0f, 0.012f, "pavement");
+            PBoxSplit(35.0f, 22.4f, 41.2f, 24.4f, 0.0f, 0.012f, "pavement");   // strook rond de erker
+            float[][] asphalt =
+            {
+                new[] { -15.5f, 11.2f, -1.6f, 39.5f },    // erf west (met bus)
+                new[] { -1.6f, 24.4f, 69.5f, 28.0f },     // oprit zuid langs de gevel
+                new[] { -1.6f, 34.0f, 48.5f, 39.5f },     // parkeervakken onder
+                new[] { 48.5f, 28.0f, 69.5f, 34.5f },     // voorplein bij de garageboxen
+                new[] { 58.0f, -6.0f, 64.0f, 24.4f },     // oprit oost
+                new[] { 64.0f, 9.0f, 69.5f, 15.0f },      // aansluiting naar de straat (hek dicht)
+                new[] { 70.5f, -9.0f, 77.0f, 42.0f },     // straat buiten het hek
+                new[] { -15.5f, -7.0f, -1.6f, 0.0f },     // erf noordwest bij de schuren
+                new[] { -15.5f, 0.0f, -13.8f, 11.2f },
+            };
+            foreach (var p in asphalt) PBoxSplit(p[0], p[1], p[2], p[3], 0.0f, 0.015f, "asphalt");
+            // Parkeervakken + middenlijn straat
+            for (int i = 0; i < 17; i++)
+            {
+                float x = i * 2.6f;
+                PBox(x - 0.05f, 34.3f, x + 0.05f, 39.2f, 0.015f, 0.02f, "line_white", 1);
+            }
+            for (int i = 0; i < 9; i++) PBox(73.65f, -8.0f + i * 5.6f, 73.85f, -5.0f + i * 5.6f, 0.015f, 0.02f, "line_white", 1);
+            // Schuren: grote golfplaatloods west, kleine blauwe schuur, garageboxen zuidoost
+            Props.Shed(_k, T(-7.7f, 7.4f, 0), 12.2f, 7.6f, 4.4f);
+            Props.Shed(_k, T(-8.85f, 1.9f, 180), 4.7f, 2.9f, 2.6f, "corrugated_blue");
+            for (int i = 0; i < 3; i++) Props.Shed(_k, T(51.6f + i * 6.0f, 37.4f, 180), 5.8f, 4.0f, 2.8f);
+            Props.Container(_k, T(49.5f, 3.5f, 90), 4.2f, 2.45f, 2.6f);
+            // Auto's en bussen (goede dekking)
+            Props.Van(_k, T(-8.0f, 22.0f, 0), "car_white");
+            Props.Van(_k, T(-11.5f, 31.0f, 180), "car_white");
+            var cars = new (float x, string paint)[]
+            {
+                (1.3f, "car_grey"), (3.9f, "car_black"), (9.1f, "car_white"), (11.7f, "car_red"), (16.9f, "car_grey"),
+                (22.1f, "car_white"), (32.5f, "car_black"), (35.1f, "car_grey"), (40.3f, "car_white"), (45.5f, "car_red"),
+            };
+            foreach (var c in cars) Props.Car(_k, T(c.x, 36.9f, 180 + c.x * 0.3f), c.paint);
+            Props.Van(_k, T(42.9f, 36.6f, 180), "car_white");
+            Props.Car(_k, T(55.0f, 31.2f, 90), "car_grey");
+            Props.Car(_k, T(61.0f, 3.0f, 0), "car_black");
+            // Fietsenstalling (teal dak) zuid van de vleugel
+            Props.BikeShelter(_k, T(15.2f, 23.5f, 0), 7.2f);
+            // Bosjesstrook tussen oprit en parkeerterrein, borders langs de gevel
+            var rng = new System.Random(4711);
+            float R() => (float)rng.NextDouble();
+            for (float x = 6.0f; x < 48.3f; x += 2.0f)
+            {
+                if (x < 27.0f || x > 31.0f)
+                {
+                    Props.Bush(_k, T(x, 29.3f + R() * 1.0f, R() * 360f), 0.9f + R() * 0.5f);
+                    Props.Bush(_k, T(x + 1.0f, 32.2f + R() * 0.8f, R() * 360f), 0.8f + R() * 0.5f);
+                }
+            }
+            foreach (var z in new[] { 10.6f, 12.0f, 19.0f, 20.6f })
+            {
+                Props.Bush(_k, T(54.6f, z, z * 40f), 1.0f);
+                Props.Bush(_k, T(56.6f, z + 0.7f, z * 25f), 0.9f);
+            }
+            foreach (var bx in new[] { 1.0f, 3.2f, 5.4f, 8.2f, 43.0f, 45.2f, 47.4f, 49.6f })
+                Props.Bush(_k, T(bx, 21.7f, bx * 50f), 0.55f);
+            // Bomen langs de randen
             float[][] trees =
             {
-                new[] { -6f, -6f, 7.0f }, new[] { 5f, -7f, 6.0f }, new[] { 16f, -6f, 7.5f }, new[] { 28f, -7f, 6.5f }, new[] { 40f, -6f, 7.0f },
-                new[] { 56f, -5f, 6.0f }, new[] { 58f, 8f, 7.0f }, new[] { 58f, 20f, 6.5f }, new[] { -7f, 6f, 6.0f }, new[] { -7f, 18f, 7.0f },
-                new[] { 5f, 28f, 6.5f }, new[] { 16f, 27f, 7.0f }, new[] { 40f, 28f, 6.0f }, new[] { 50f, 27f, 7.5f }, new[] { 60f, 30f, 6.0f },
+                new[] { -14f, -5f, 7.0f }, new[] { -4f, -5.5f, 6.0f }, new[] { 8f, -6f, 7.5f }, new[] { 20f, -5.5f, 6.5f }, new[] { 32f, -6f, 7.0f },
+                new[] { 44f, -5.5f, 6.5f }, new[] { 54f, -6f, 7.0f }, new[] { 66.5f, -5f, 7.5f }, new[] { 66.8f, 6f, 6.5f }, new[] { 66.8f, 20f, 7.0f },
+                new[] { -14f, 14f, 6.0f }, new[] { -14.2f, 37f, 7.0f }, new[] { 3f, 30.5f, 5.5f }, new[] { 24.5f, 31f, 6.0f }, new[] { 47f, 31.5f, 6.5f },
+                new[] { 67f, 37.5f, 6.0f },
             };
             foreach (var tr in trees) Props.Tree(_k, T(tr[0], tr[1], tr[0] * 37f), tr[2]);
-            Props.Hedge(_k, T(26.0f, -10.5f), 74f);
-            Props.Hedge(_k, T(26.0f, 32.5f), 74f);
-            Props.Hedge(_k, T(-12.5f, 11.0f, 90), 42f);
-            Props.Hedge(_k, T(64.5f, 11.0f, 90), 42f);
-            Props.ParkBench(_k, T(22.0f, 23.6f, 180));
-            Props.ParkBench(_k, T(44.0f, 23.6f, 180));
-            Props.ParkBench(_k, T(12.0f, -2.6f, 0));
-            float[][] lamps = { new[] { -2.4f, -2.4f }, new[] { 24.0f, -2.4f }, new[] { 49.8f, -2.4f }, new[] { -2.4f, 22.8f }, new[] { 26.6f, 23.4f }, new[] { 53.8f, 22.8f } };
+            // Hek rondom (houdt spelers op het terrein)
+            Props.Fence(_k, T(27.0f, -7.6f), 85.0f);
+            Props.Fence(_k, T(27.0f, 40.2f), 85.0f);
+            Props.Fence(_k, T(-15.6f, 16.3f, 90), 47.8f);
+            Props.Fence(_k, T(69.6f, 16.3f, 90), 47.8f);
+            // Lantaarns en banken
+            float[][] lamps = { new[] { -2.4f, 23.6f }, new[] { 20.0f, 28.6f }, new[] { 36.0f, 28.6f }, new[] { 57.5f, 24.0f }, new[] { 57.5f, 0.0f }, new[] { -2.4f, -2.4f }, new[] { 24.0f, -2.4f } };
             foreach (var lp in lamps) Props.LampPost(_k, T(lp[0], lp[1], 0));
-            Props.BikeRack(_k, T(32.6f, 21.0f, 90), 4);
+            Props.ParkBench(_k, T(24.0f, 23.6f, 180));
+            Props.ParkBench(_k, T(12.0f, -2.6f, 0));
         }
 
         void BuildFloors()
@@ -287,7 +352,11 @@ namespace FF
                 foreach (var p in pieces)
                 {
                     if (p.win) Window(horizontal, w.A0, w.A1, p.a, p.b, w.Out);
-                    else WallVisual(horizontal, w.A0, w.A1, p.a, p.b, 0f, top, w.Out, true);
+                    else
+                    {
+                        WallVisual(horizontal, w.A0, w.A1, p.a, p.b, 0f, top, w.Out, true);
+                        _solidWalls.Add((horizontal, w.A0, w.A1, p.a, p.b));
+                    }
                 }
             }
             foreach (var g in gaps)
@@ -679,8 +748,7 @@ namespace FF
             Props.Chair(k, T(46.0f, 6.62f, 180));
             // Gang
             PBox(0.40f, 8.60f, 1.20f, 9.40f, 0.0f, WALL_H, "plaster", 0, true);
-            PBox(6.70f, 10.00f, 7.40f, 10.70f, 0.0f, WALL_H, "plaster", 0, true);
-            PBox(44.90f, 9.10f, 45.60f, 9.80f, 0.0f, WALL_H, "plaster", 0, true);
+            // (Palen midden in de gang en voor kamer 7 weggehaald op verzoek van Aljan.)
             Props.ParkBench(k, T(10.6f, 12.0f, 180));
             Props.ParkBench(k, T(22.0f, 8.95f, 0));
             Props.Plant(k, T(15.5f, 8.9f), 1.1f);
@@ -740,41 +808,73 @@ namespace FF
             Props.CoatRack(k, T(30.4f, 15.9f));
         }
 
+        /// <summary>
+        /// Schilderijen, borden, klokken, blussers en bordjes. Alles via Hang(): die kijkt of er
+        /// op die plek echt een dichte muur zit (geen deur, geen raam, niet in de lucht).
+        /// </summary>
         void DecorateWalls()
         {
             var k = _k;
-            string[] posters = { "art0", "art1", "art2", "art3" };
-            float[][] pics =
+            // [x, z, kijkrichting, hoogte midden, breedte, hoogte, kunst]: één per ruimte
+            var pics = new (float x, float z, float yaw, float y, float w, float h, string art)[]
             {
-                new[] { 3.3f, 8.40f, 180, 1.6f, 0.8f, 0.6f }, new[] { 11.5f, 8.40f, 180, 1.6f, 1.0f, 0.7f }, new[] { 14.2f, 8.40f, 180, 1.6f, 0.6f, 0.8f },
-                new[] { 6.59f, 4.0f, 90, 1.6f, 0.9f, 0.6f }, new[] { 26.75f, 6.0f, -90, 1.6f, 0.8f, 0.6f }, new[] { 43.49f, 6.0f, 90, 1.6f, 0.7f, 0.5f },
-                new[] { 12.0f, 8.60f, 0, 1.7f, 0.9f, 0.6f }, new[] { 24.0f, 8.60f, 0, 1.7f, 1.0f, 0.6f }, new[] { 38.0f, 10.40f, 180, 1.7f, 0.8f, 0.6f },
-                new[] { 6.59f, 15.0f, 90, 1.6f, 0.9f, 0.7f }, new[] { 14.57f, 13.6f, -90, 1.6f, 0.6f, 0.8f }, new[] { 22.65f, 14.0f, -90, 1.6f, 0.9f, 0.6f },
-                new[] { 34.95f, 13.0f, 90, 1.7f, 1.0f, 0.7f }, new[] { 34.95f, 16.5f, 90, 1.7f, 0.8f, 0.6f }, new[] { 44.0f, 10.60f, 0, 1.8f, 1.2f, 0.7f },
-                new[] { 2.5f, 13.95f, 0, 1.5f, 0.6f, 0.5f }, new[] { 3.3f, 16.87f, 180, 1.5f, 0.8f, 0.5f },
+                (3.3f, 8.40f, 180, 1.6f, 1.0f, 0.7f, "art0"),     // kamer 1, zuidmuur
+                (12.6f, 8.40f, 180, 1.6f, 1.4f, 0.9f, "art1"),    // grote zaal, zuidmuur tussen de deuren
+                (26.75f, 5.8f, -90, 1.6f, 1.0f, 0.7f, "art2"),    // kamer 3, oostmuur
+                (43.49f, 5.5f, 90, 1.6f, 0.9f, 0.6f, "art3"),     // kamer 7, westmuur
+                (6.59f, 15.6f, 90, 1.6f, 1.2f, 0.8f, "art0"),     // zaal 8, westmuur
+                (22.65f, 14.2f, -90, 1.6f, 0.9f, 0.6f, "art1"),   // kamer 10, oostmuur
+                (22.99f, 17.0f, 90, 1.6f, 0.9f, 0.6f, "art2"),    // kamer 11, westmuur
+                (34.95f, 15.0f, 90, 1.7f, 1.4f, 0.9f, "art3"),    // bar, westmuur
+                (3.3f, 16.87f, 180, 1.5f, 0.9f, 0.6f, "art1"),    // linker kolom, lounge
             };
-            for (int i = 0; i < pics.Length; i++)
+            foreach (var p in pics) Hang(p.x, p.z, p.yaw, p.w, p.y, t => Props.Picture(k, t, p.w, p.h, p.art, "wood_dark"));
+            Hang(6.25f, 4.4f, -90, 1.8f, 1.5f, t => Props.Whiteboard(k, t));                  // kamer 1, oostmuur
+            Hang(18.55f, 6.6f, -90, 1.4f, 1.5f, t => Props.Whiteboard(k, t, 1.4f, 0.9f));     // grote zaal
+            Hang(31.19f, 6.6f, 90, 1.4f, 1.5f, t => Props.Whiteboard(k, t, 1.4f, 0.9f));
+            Hang(14.57f, 14.0f, -90, 1.2f, 1.6f, t => Props.Whiteboard(k, t, 1.2f, 0.8f));    // zaal 8
+            // Prikborden in de gang, tussen de deuren
+            Hang(12.0f, 8.60f, 0, 1.2f, 1.5f, t => Props.NoticeBoard(k, t));
+            Hang(22.0f, 12.30f, 180, 1.2f, 1.5f, t => Props.NoticeBoard(k, t));
+            Hang(39.5f, 8.60f, 0, 1.2f, 1.5f, t => Props.NoticeBoard(k, t));
+            // Tv's
+            Hang(39.39f, 3.8f, 90, 1.4f, 1.6f, t => Props.Tv(k, t, 1.4f));     // vergaderkamer
+            Hang(6.25f, 15.4f, -90, 1.0f, 1.4f, t => Props.Tv(k, t, 1.0f));
+            Hang(22.65f, 16.6f, -90, 1.2f, 1.5f, t => Props.Tv(k, t, 1.2f));
+            // Klokken
+            foreach (var c in new[] { new Vector3(18.55f, 2.0f, -90), new Vector3(31.0f, 8.60f, 0), new Vector3(43.0f, 10.60f, 0) })
+                Hang(c.x, c.y, c.z, 0.35f, 2.4f, t => Props.Clock(k, t));
+            // Brandblussers
+            foreach (var e in new[] { new Vector3(1.5f, 11.30f, 180), new Vector3(21.5f, 12.30f, 180), new Vector3(38.3f, 10.40f, 180), new Vector3(30.85f, 15.0f, -90), new Vector3(43.49f, 7.0f, 90) })
+                Hang(e.x, e.y, e.z, 0.3f, 0f, t => Props.Extinguisher(k, t));
+            // Nooduitgang-bordjes boven de deuren naar buiten en de kantine
+            foreach (var sg in new[] { new Vector3(28.97f, 16.35f, 180), new Vector3(28.97f, 18.90f, 180), new Vector3(51.28f, 15.6f, -90), new Vector3(36.4f, 10.60f, 0) })
+                Props.ExitSign(k, T(sg.x, sg.y, sg.z, DOOR_H + 0.25f));
+        }
+
+        /// <summary>
+        /// Hangt iets aan een muur als daar een dicht stuk muur is van minstens 'width' breed.
+        /// (x, z) = punt op het muurvlak (plattegrond), yaw = kant waar het naartoe kijkt.
+        /// </summary>
+        bool Hang(float x, float z, float yaw, float width, float y, System.Action<Matrix4x4> build)
+        {
+            bool horizontal = Mathf.Abs(Mathf.Abs(yaw) % 180f) < 1f;
+            float face = horizontal ? z : x;
+            float along = horizontal ? x : z;
+            // Kijkt naar +z/+x (plattegrond) = de a1-kant van die muur.
+            bool plus = (horizontal && Mathf.Abs(yaw) < 1f) || (!horizontal && yaw > 0f);
+            foreach (var w in _solidWalls)
             {
-                var p = pics[i];
-                Props.Picture(k, T(p[0], p[1], p[2], p[3]), p[4], p[5], posters[i % posters.Length], i % 3 != 0 ? "black" : "wood_dark");
+                if (w.h != horizontal) continue;
+                float wf = plus ? w.a1 : w.a0;
+                if (Mathf.Abs(wf - face) > 0.03f) continue;
+                if (along - width / 2f - 0.1f >= w.b0 && along + width / 2f + 0.1f <= w.b1)
+                {
+                    build(T(x, z, yaw, y));
+                    return true;
+                }
             }
-            Props.Whiteboard(k, T(3.3f, 0.32f, 0, 1.5f));
-            Props.Whiteboard(k, T(15.0f, 0.32f, 0, 1.5f));
-            Props.Whiteboard(k, T(31.19f, 6.6f, 90, 1.5f), 1.4f, 0.9f);
-            Props.Whiteboard(k, T(10.5f, 12.5f, 0, 1.6f) * MapKit.Move(new Vector3(1.8f, 0, 0)), 1.2f, 0.8f);
-            Props.NoticeBoard(k, T(8.5f, 8.60f, 0, 1.5f));
-            Props.NoticeBoard(k, T(28.9f, 12.30f, 180, 1.5f));
-            Props.NoticeBoard(k, T(45.4f, 8.40f, 180, 1.5f) * MapKit.Move(new Vector3(1.2f, 0, 0)));
-            Props.Tv(k, T(41.3f, 0.32f, 0, 1.6f), 1.4f);
-            Props.Tv(k, T(6.25f, 15.4f, -90, 1.4f), 1.0f);
-            Props.Tv(k, T(22.65f, 16.5f, -90, 1.5f), 1.2f);
-            Props.Tv(k, T(51.28f, 18.0f, -90, 1.8f), 1.4f);
-            foreach (var c in new[] { new Vector3(18.55f, 2.0f, -90), new Vector3(31.0f, 8.60f, 0), new Vector3(16.6f, 20.52f, 180), new Vector3(42.0f, 10.60f, 0) })
-                Props.Clock(k, T(c.x, c.y, c.z, 2.4f));
-            foreach (var e in new[] { new Vector3(1.5f, 11.30f, 180), new Vector3(21.5f, 12.30f, 180), new Vector3(38.3f, 10.40f, 180), new Vector3(30.85f, 15.0f, -90), new Vector3(47.39f, 5.0f, -90) })
-                Props.Extinguisher(k, T(e.x, e.y, e.z));
-            foreach (var s in new[] { new Vector3(28.97f, 16.35f, 180), new Vector3(28.97f, 18.90f, 180), new Vector3(51.28f, 14.8f, -90), new Vector3(36.4f, 10.60f, 0), new Vector3(40.2f, 10.40f, 180) })
-                Props.ExitSign(k, T(s.x, s.y, s.z, DOOR_H + 0.25f));
+            return false;
         }
 
         // ------------------------------------------------------------ licht
