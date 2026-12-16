@@ -1,0 +1,7 @@
+# Godot cache en lokale instellingen
+.godot/
+*.translation
+export_credentials.cfg
+# Builds
+/build/
+*.tmp
