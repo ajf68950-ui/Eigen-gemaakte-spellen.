@@ -8,7 +8,7 @@ signal settings_changed
 const GAME_NAME := "Frontline Forge"
 const MAX_PLAYERS_PER_TEAM := 12
 const MAX_SPECTATORS := 8 # GOK: aantal toeschouwers, later aan te passen.
-const DEFAULT_PORT := 7777 # GOK: standaard poort voor de server.
+const DEFAULT_PORT := 8832 # Standaard serverpoort (UDP), gekozen door Aljan.
 
 const SETTINGS_PATH := "user://settings.cfg"
 const TESTMAP_SCENE := "res://maps/testmap/testmap.tscn"

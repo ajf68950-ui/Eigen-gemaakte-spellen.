@@ -57,6 +57,6 @@ Builds komen in `build/` en worden niet in git gezet.
 
 ## Aannames (graag checken)
 
-- Standaard serverpoort **7777** en maximaal **8 toeschouwers**: gekozen als
-  beginwaarde, staan in `autoload/game_config.gd`.
+- Standaard serverpoort is **8832** (UDP). Maximaal **8 toeschouwers**: gekozen als
+  beginwaarde. Beide staan in `autoload/game_config.gd`.
 - Werktitel *Frontline Forge* kan nog veranderen.
