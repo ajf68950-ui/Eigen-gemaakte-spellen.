@@ -1,0 +1,18 @@
+# LanShooter server. Starten vanuit deze map:  docker compose up -d --build
+# Op ZimaOS later: zelfde bestand importeren via App Store > Custom Install.
+services:
+  lanshooter-server:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: lanshooter-server:latest
+    container_name: lanshooter-server
+    restart: unless-stopped
+    ports:
+      - "7777:7777/udp"
+    environment:
+      LANSHOOTER_PORT: "7777"
+      LANSHOOTER_NAME: "LanShooter server"
+    # Ruim voldoende voor 12 vs 12 (GOK, meten zodra er echte maps zijn)
+    mem_limit: 1g
+    cpus: 2
