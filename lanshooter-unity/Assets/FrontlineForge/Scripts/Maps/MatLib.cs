@@ -157,13 +157,14 @@ namespace FF
             return m;
         }
 
-        static readonly Dictionary<long, Material> ColorCache = new Dictionary<long, Material>();
+        static readonly Dictionary<(long, Texture2D), Material> ColorCache = new Dictionary<(long, Texture2D), Material>();
 
         /// <summary>Effen kleur (karakters, wapens). Gedeeld per kleur.</summary>
         public static Material Solid(Color c, float smoothness = 0.3f, float metallic = 0f, Texture2D tex = null)
         {
-            long key = ((long)(c.r * 255) << 40) ^ ((long)(c.g * 255) << 32) ^ ((long)(c.b * 255) << 24) ^
-                       ((long)(smoothness * 100) << 16) ^ ((long)(metallic * 100) << 8) ^ (tex != null ? tex.GetInstanceID() : 0);
+            // Sleutel = kleur + glans + metaal + textuur (GetInstanceID mag niet meer in Unity 6.7)
+            var key = (((long)(c.r * 255) << 40) ^ ((long)(c.g * 255) << 32) ^ ((long)(c.b * 255) << 24) ^
+                       ((long)(smoothness * 100) << 16) ^ ((long)(metallic * 100) << 8), tex);
             if (ColorCache.TryGetValue(key, out var m) && m != null) return m;
             m = new Material(Lit) { name = "FF_solid" };
             m.SetColor("_BaseColor", c);
