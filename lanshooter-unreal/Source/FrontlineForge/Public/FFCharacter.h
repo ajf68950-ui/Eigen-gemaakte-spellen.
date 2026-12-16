@@ -106,7 +106,7 @@ protected:
 	void UpdateViewMode();
 	void BuildBody();
 	void BuildWeaponModels();
-	UStaticMeshComponent* Part(USceneComponent* Parent, UStaticMesh* Mesh, const FVector& Loc, const FVector& Scale, const FRotator& Rot, FName ColorKey, bool bFirstPersonOnly);
+	UStaticMeshComponent* Part(USceneComponent* Parent, UStaticMesh* InMesh, const FVector& Loc, const FVector& Scale, const FRotator& Rot, FName ColorKey, bool bFirstPersonOnly);
 	UMaterialInterface* Color(FName Key, const FLinearColor& C);
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> FPCamera;

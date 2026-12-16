@@ -162,10 +162,10 @@ UMaterialInterface* AFFCharacter::Color(FName Key, const FLinearColor& C)
 	return MID;
 }
 
-UStaticMeshComponent* AFFCharacter::Part(USceneComponent* Parent, UStaticMesh* Mesh, const FVector& Loc, const FVector& Size, const FRotator& Rot, FName ColorKey, bool bFirstPersonOnly)
+UStaticMeshComponent* AFFCharacter::Part(USceneComponent* Parent, UStaticMesh* InMesh, const FVector& Loc, const FVector& Size, const FRotator& Rot, FName ColorKey, bool bFirstPersonOnly)
 {
 	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
-	C->SetStaticMesh(Mesh);
+	C->SetStaticMesh(InMesh);
 	C->SetupAttachment(Parent);
 	C->SetRelativeLocationAndRotation(Loc, Rot);
 	C->SetRelativeScale3D(Size / 100.f);           // basisvormen zijn 100 cm

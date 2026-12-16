@@ -183,17 +183,17 @@ UMaterialInterface* AFFMapBuilder::Mat(FName Name)
 // (1 draw call per materiaal) - belangrijk voor de UHD 630.
 UInstancedStaticMeshComponent* AFFMapBuilder::GetIsm(UStaticMesh* Mesh, UMaterialInterface* M, const FString& Key, bool bCollision)
 {
-	AFFMapBuilder* Owner = this;
+	AFFMapBuilder* Builder = this;
 	if (TObjectPtr<UInstancedStaticMeshComponent>* F = Ism.Find(Key)) return *F;
-	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(Owner, *FString::Printf(TEXT("ISM_%s"), *Key));
+	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(Builder, *FString::Printf(TEXT("ISM_%s"), *Key));
 	C->SetMobility(EComponentMobility::Static);
 	C->SetStaticMesh(Mesh);
 	C->SetMaterial(0, M);
 	C->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	C->SetCollisionProfileName(bCollision ? TEXT("BlockAll") : TEXT("NoCollision"));
-	C->SetupAttachment(Owner->GetRootComponent());
+	C->SetupAttachment(Builder->GetRootComponent());
 	C->RegisterComponent();
-	Owner->AddInstanceComponent(C);
+	Builder->AddInstanceComponent(C);
 	Ism.Add(Key, C);
 	return C;
 }

@@ -566,3 +566,27 @@ void SFFPauseMenu::Construct(const FArguments& Args)
 }
 
 #undef LOCTEXT_NAMESPACE
+
+// ------------------------------------------------------------------ focus
+
+static TSharedPtr<SWidget> FindFirstButton(const TSharedRef<SWidget>& Root)
+{
+	FChildren* Children = Root->GetChildren();
+	for (int32 i = 0; Children && i < Children->Num(); ++i)
+	{
+		const TSharedRef<SWidget> Child = Children->GetChildAt(i);
+		if (!Child->GetVisibility().IsVisible() || !Child->IsEnabled()) continue;
+		if (Child->GetType() == TEXT("SButton") && Child->SupportsKeyboardFocus()) return Child;
+		if (TSharedPtr<SWidget> Found = FindFirstButton(Child)) return Found;
+	}
+	return nullptr;
+}
+
+FReply SFFScreen::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent)
+{
+	if (TSharedPtr<SWidget> First = FindFirstButton(AsShared()))
+	{
+		return FReply::Handled().SetUserFocus(First.ToSharedRef(), EFocusCause::SetDirectly);
+	}
+	return FReply::Handled();
+}

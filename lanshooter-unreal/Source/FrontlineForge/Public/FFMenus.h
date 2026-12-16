@@ -22,6 +22,14 @@ namespace FFUI
 	extern const FLinearColor Accent;
 }
 
+/** Basis voor alle schermen: geeft de focus door aan de eerste knop, zodat toetsenbord en controller werken. */
+class SFFScreen : public SCompoundWidget
+{
+public:
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent) override;
+};
+
 /** Instellingen-pagina (hoofdmenu en pauzemenu). */
 class SFFSettings : public SCompoundWidget
 {
@@ -36,7 +44,7 @@ private:
 	void Changed();
 };
 
-class SFFMainMenu : public SCompoundWidget
+class SFFMainMenu : public SFFScreen
 {
 public:
 	SLATE_BEGIN_ARGS(SFFMainMenu) {}
@@ -62,7 +70,7 @@ private:
 };
 
 /** Team kiezen (stap 1) en wapen kiezen (stap 2) voor je het veld op gaat. */
-class SFFPrematch : public SCompoundWidget
+class SFFPrematch : public SFFScreen
 {
 public:
 	SLATE_BEGIN_ARGS(SFFPrematch) {}
@@ -79,7 +87,7 @@ private:
 	FName ChosenWeapon;
 };
 
-class SFFPauseMenu : public SCompoundWidget
+class SFFPauseMenu : public SFFScreen
 {
 public:
 	SLATE_BEGIN_ARGS(SFFPauseMenu) {}
