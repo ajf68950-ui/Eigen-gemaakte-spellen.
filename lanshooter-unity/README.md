@@ -63,9 +63,15 @@ Besturing
 | Herladen | R | X (vierkant) |
 | 1e / 3e persoon | V | Y (driehoek) of d-pad omhoog |
 | Scorebord | Tab | View / Share |
-| Team en wapen | M | via Menu / Options |
+| Kaart (groot) | M | d-pad omlaag |
+| Team en wapen | B | via Menu / Options |
 | Menu | Esc | Menu / Options |
 | Spectator: volgende speler / vrije camera | klik / spatie | RB / A |
+
+De minimap staat standaard rechtsboven. In **Instellingen** kies je de hoek
+(of zet je hem uit), de grootte en of hij meedraait met je kijkrichting.
+Op de kaarten zie je jezelf en je teamgenoten, tegenstanders niet. De grote
+kaart heeft vakken (A1, B2, ...) zodat je kunt zeggen waar je bent.
 
 ## Maps zelf bewerken
 

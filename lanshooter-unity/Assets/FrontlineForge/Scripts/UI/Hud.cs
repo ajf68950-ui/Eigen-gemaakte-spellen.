@@ -32,8 +32,10 @@ namespace FF
         Menu _open = Menu.None;
         bool _roundBoard;
         Text _adminStatus;
+        MapView _map;
 
         public bool AnyMenuOpen => _open != Menu.None;
+        public bool MapOpen => _map != null && _map.BigOpen;
 
         public static Hud Create(ClientGame g)
         {
@@ -116,6 +118,8 @@ namespace FF
             _status = UiKit.Label(UiKit.Centered(_root, "Status", new Vector2(900, 80)), "", 36, TextAnchor.MiddleCenter, UiKit.Accent);
             ((RectTransform)_status.transform).anchorMin = Vector2.zero; ((RectTransform)_status.transform).anchorMax = Vector2.one;
 
+            _map = new MapView(_g, _hudLayer, UiKit.Fill(_root, "Kaart"));
+
             _scoreboard = UiKit.Centered(_root, "Scorebord", new Vector2(1500, 860));
             UiKit.Panel(_scoreboard, new Color(0.04f, 0.045f, 0.05f, 0.92f));
             UiKit.VList(_scoreboard, 6, 26);
@@ -127,6 +131,24 @@ namespace FF
         // ------------------------------------------------------------ meldingen
 
         public void ShowStatus(string s) => _status.text = s;
+
+        // ------------------------------------------------------------ kaart
+
+        public void MapLoaded() => _map.OnMapLoaded();
+        public void ToggleMap() => _map.ToggleBig();
+        public void CloseMap() => _map.SetBig(false);
+
+        /// <summary>Killfeed en berichten opzij schuiven als de minimap in hun hoek staat.</summary>
+        void LayoutAroundMinimap()
+        {
+            int corner = _map.Corner;
+            float s = _map.MiniSize;
+            var kf = _killfeed;
+            if (corner == 0) { kf.offsetMin = new Vector2(-560, -330 - s - 20); kf.offsetMax = new Vector2(-30, -30 - s - 20); }
+            else { kf.offsetMin = new Vector2(-560, -330); kf.offsetMax = new Vector2(-30, -30); }
+            if (corner == 3) { _messages.offsetMin = new Vector2(30 + s + 20, 160); _messages.offsetMax = new Vector2(760 + s, 420); }
+            else { _messages.offsetMin = new Vector2(40, 160); _messages.offsetMax = new Vector2(760, 420); }
+        }
 
         public void Message(string s)
         {
@@ -239,10 +261,13 @@ namespace FF
                          (left > 0 ? $"<size=26>Terug over {Mathf.CeilToInt(left)} s</size>" : "<size=26>Wachten op spawn...</size>");
             }
             _center.text = center;
-            _spec.text = !alive && _welcomedVisible ? _g.SpectatorLabel() + "   ·   klik/RB = volgende, spatie/A = vrije camera, M = team kiezen" : "";
+            _spec.text = !alive && _welcomedVisible ? _g.SpectatorLabel() + "   ·   klik/RB = volgende, spatie/A = vrije camera, B = team kiezen, M = kaart" : "";
 
             // Scorebord
             bool board = (GameInput.ScoreboardHeld || _g.RoundOver) && _open == Menu.None;
+            if (board || _open != Menu.None) _map.SetBig(false);
+            _map.Tick(board || _open != Menu.None || scope);
+            LayoutAroundMinimap();
             if (!_g.RoundOver) _roundBoard = false;
             _scoreboard.gameObject.SetActive(board);
             if (board && Time.frameCount % 15 == 0 || board && _scoreboard.childCount == 0) BuildScoreboard();
