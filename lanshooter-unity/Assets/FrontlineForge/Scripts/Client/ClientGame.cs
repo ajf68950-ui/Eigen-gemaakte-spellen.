@@ -187,6 +187,7 @@ namespace FF
             foreach (var a in Avatars.Values) if (a != null) Destroy(a.gameObject);
             Avatars.Clear();
             var map = World.LoadMap(MapId);
+            Hud.MapLoaded();
             _specPos = map.SpectatorStart;
             _specYaw = 0; _specPitch = 15f;
             _freeCam = true;
@@ -329,7 +330,12 @@ namespace FF
             GameInput.Blocked = menuOpen;
             GameInput.LockCursor(!menuOpen);
 
-            if (GameInput.PausePressed) Hud.TogglePause();
+            if (GameInput.PausePressed)
+            {
+                if (Hud.MapOpen && !menuOpen) Hud.CloseMap();
+                else Hud.TogglePause();
+            }
+            if (GameInput.MapPressed && !menuOpen) Hud.ToggleMap();
             if (GameInput.TeamMenuPressed && !menuOpen) Hud.OpenTeamSelect();
             if (GameInput.AdminPressed && IsAdmin) Hud.OpenAdmin();
             if (GameInput.FpsTogglePressed) Settings.ShowFps = !Settings.ShowFps;

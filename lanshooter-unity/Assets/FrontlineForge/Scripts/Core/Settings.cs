@@ -88,6 +88,24 @@ namespace FF
             get => PlayerPrefs.GetInt("ff.fullscreen", 1) == 1;
             set => PlayerPrefs.SetInt("ff.fullscreen", value ? 1 : 0);
         }
+        /// <summary>Hoek van de minimap: 0 rechtsboven, 1 linksboven, 2 rechtsonder, 3 linksonder, 4 uit.</summary>
+        public static int MinimapCorner
+        {
+            get => PlayerPrefs.GetInt("ff.minimap", 0);
+            set => PlayerPrefs.SetInt("ff.minimap", ((value % 5) + 5) % 5);
+        }
+        /// <summary>0 Klein, 1 Middel, 2 Groot.</summary>
+        public static int MinimapSize
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt("ff.minimapsize", 1), 0, 2);
+            set => PlayerPrefs.SetInt("ff.minimapsize", ((value % 3) + 3) % 3);
+        }
+        /// <summary>Minimap draait mee met je kijkrichting (anders noord altijd boven).</summary>
+        public static bool MinimapRotate
+        {
+            get => PlayerPrefs.GetInt("ff.minimaprot", 1) == 1;
+            set => PlayerPrefs.SetInt("ff.minimaprot", value ? 1 : 0);
+        }
         public static bool ShowFps
         {
             get => PlayerPrefs.GetInt("ff.fps", 0) == 1;
