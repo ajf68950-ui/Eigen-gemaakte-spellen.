@@ -138,9 +138,9 @@ namespace FF
             UiKit.Stepper(_panel, "Map", () => MapRegistry.NameOf(MapRegistry.Ids[mapIdx]), d =>
             {
                 mapIdx = (mapIdx + d + MapRegistry.Ids.Length) % MapRegistry.Ids.Length;
-                if (desc != null) desc.text = MapRegistry.Create(MapRegistry.Ids[mapIdx]).Description;
+                if (desc != null) desc.text = MapRegistry.DescriptionOf(MapRegistry.Ids[mapIdx]);
             }, 60);
-            desc = UiKit.Label(_panel, MapRegistry.Create(MapRegistry.Ids[mapIdx]).Description, 20, TextAnchor.UpperLeft, UiKit.Muted);
+            desc = UiKit.Label(_panel, MapRegistry.DescriptionOf(MapRegistry.Ids[mapIdx]), 20, TextAnchor.UpperLeft, UiKit.Muted);
             desc.GetComponent<LayoutElement>().preferredHeight = 60;
             UiKit.Stepper(_panel, "Bots", () => Settings.SoloBots.ToString(), d => Settings.SoloBots += d, 60);
             var start = UiKit.Button(_panel, "Start", () =>

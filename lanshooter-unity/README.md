@@ -20,7 +20,7 @@ geen losse scenes of prefabs om kwijt te raken.
 | Eigen speler, 1e/3e persoon, schieten | `Scripts/Client/PlayerController.cs` |
 | Andere spelers, spectator, HUD | `Client/Avatar.cs`, `Client/ClientGame.cs`, `UI/Hud.cs` |
 | Hoofdmenu (Spelen, Multiplayer, Admin, Karakter, Instellingen, Afsluiten) | `Scripts/UI/MainMenu.cs` |
-| Map Dagbesteding (naar de plattegrond) + Testarena | `Scripts/Maps/` |
+| Map Dagbesteding (naar de plattegrond) + Testarena, bewerkbare maps | `Scripts/Maps/`, `Editor/FFMapTools.cs` |
 | Project inrichten + bouwen (editor-menu) | `Setup/FFSetup.cs`, `Setup/FFBuild.cs` |
 | Docker | `docker/Dockerfile`, `docker/docker-compose.yml` |
 
@@ -66,6 +66,31 @@ Besturing
 | Team en wapen | M | via Menu / Options |
 | Menu | Esc | Menu / Options |
 | Spectator: volgende speler / vrije camera | klik / spatie | RB / A |
+
+## Maps zelf bewerken
+
+Maps worden in code gebouwd, maar je kunt ze omzetten naar een gewone Unity-prefab
+en die zelf bewerken.
+
+1. Menu **Frontline Forge › Maps › Dagbesteding bewerkbaar maken**. Dat maakt
+   `Assets/FrontlineForge/Resources/FFMaps/dagbesteding.prefab` en opent hem.
+2. Bewerk naar hartenlust: muren en meubels verschuiven of weghalen, eigen modellen
+   of Asset Store-spullen erin slepen, lampen zetten. Ruimtes moeten wel een collider
+   hebben (anders loop je erdoorheen).
+3. Spawnplekken, botpunten en de startplek van de spectator staan onder **Markers**
+   (blauw = Team 1, rood = Team 2, geel = botpunt). Verplaats of dupliceer ze; de pijl
+   is de kijkrichting.
+4. Naam, omschrijving, omgevingslicht en mist staan in het onderdeel **MapInfo**
+   bovenaan de prefab.
+5. Bewaar (Ctrl+S) en druk op Play of bouw opnieuw. Het spel en de server gebruiken
+   nu jouw versie.
+
+- **Nieuwe lege map**: grond, zon en 12+12 spawns om mee te beginnen. De id is de
+  bestandsnaam van de prefab; hernoem het bestand voor een andere id (bijv. voor
+  `LANSHOOTER_MAP`).
+- Let op: *bewerkbaar maken* opnieuw kiezen overschrijft jouw aanpassingen (je krijgt
+  eerst een waarschuwing). Haal je de prefab weg, dan gebruikt het spel weer de map uit code.
+- Meshes en materialen van een omgezette map staan in `Assets/FrontlineForge/Maps/<id>/`.
 
 ## Bouwen
 
