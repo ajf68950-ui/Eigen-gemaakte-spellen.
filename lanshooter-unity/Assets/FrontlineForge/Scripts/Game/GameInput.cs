@@ -1,0 +1,104 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace FF
+{
+    /// <summary>
+    /// Alle besturing op één plek: toetsenbord + muis en Xbox/PlayStation-controller
+    /// (Unity Input System herkent beide). Spelcode leest alleen dit, nooit
+    /// direct apparaten.
+    ///
+    /// Toetsenbord/muis: WASD lopen, muis kijken, links schieten, rechts richten,
+    /// spatie springen, Ctrl/C hurken, Shift sprinten, R herladen, V 1e/3e persoon,
+    /// Tab scorebord, M team/wapen, Esc menu.
+    /// Controller: linkerstick lopen, rechterstick kijken, RT schieten, LT richten,
+    /// A/kruis springen, B/rondje hurken, X/vierkant herladen, L3 sprinten,
+    /// Y/driehoek of d-pad omhoog 1e/3e persoon, View/Share scorebord,
+    /// Menu/Options pauze, LB/RB andere speler volgen (spectator).
+    /// </summary>
+    public static class GameInput
+    {
+        /// <summary>Als een menu open is, gaat besturing naar de UI.</summary>
+        public static bool Blocked;
+
+        static Keyboard K => Keyboard.current;
+        static Mouse M => Mouse.current;
+        static Gamepad G => Gamepad.current;
+
+        public static bool UsingGamepad { get; private set; }
+
+        public static void Update()
+        {
+            if (G != null && (G.leftStick.ReadValue().sqrMagnitude > 0.1f || G.rightStick.ReadValue().sqrMagnitude > 0.1f ||
+                              G.buttonSouth.wasPressedThisFrame || G.rightTrigger.ReadValue() > 0.3f)) UsingGamepad = true;
+            if (M != null && M.delta.ReadValue().sqrMagnitude > 4f) UsingGamepad = false;
+            if (K != null && K.anyKey.wasPressedThisFrame) UsingGamepad = false;
+        }
+
+        public static Vector2 Move
+        {
+            get
+            {
+                if (Blocked) return Vector2.zero;
+                Vector2 v = Vector2.zero;
+                if (K != null)
+                {
+                    if (K.wKey.isPressed || K.upArrowKey.isPressed) v.y += 1;
+                    if (K.sKey.isPressed || K.downArrowKey.isPressed) v.y -= 1;
+                    if (K.dKey.isPressed || K.rightArrowKey.isPressed) v.x += 1;
+                    if (K.aKey.isPressed || K.leftArrowKey.isPressed) v.x -= 1;
+                }
+                if (G != null)
+                {
+                    var s = G.leftStick.ReadValue();
+                    if (s.magnitude > 0.15f) v += s;
+                }
+                return Vector2.ClampMagnitude(v, 1f);
+            }
+        }
+
+        /// <summary>Kijkbeweging in graden voor deze frame.</summary>
+        public static Vector2 Look(float dt, float zoomFactor)
+        {
+            if (Blocked) return Vector2.zero;
+            Vector2 v = Vector2.zero;
+            if (M != null) v += M.delta.ReadValue() * 0.08f * Settings.MouseSensitivity * zoomFactor;
+            if (G != null)
+            {
+                var s = G.rightStick.ReadValue();
+                if (s.magnitude > 0.12f)
+                {
+                    // Zachte curve: fijn richten, snel draaien bij volle uitslag
+                    s = s.normalized * Mathf.Pow((s.magnitude - 0.12f) / 0.88f, 1.6f);
+                    v += new Vector2(s.x * 220f, s.y * 160f) * dt * Settings.PadSensitivity * zoomFactor;
+                }
+            }
+            if (Settings.InvertY) v.y = -v.y;
+            return v;
+        }
+
+        public static bool FireHeld => !Blocked && ((M != null && M.leftButton.isPressed) || (G != null && G.rightTrigger.ReadValue() > 0.4f));
+        public static bool AimHeld => !Blocked && ((M != null && M.rightButton.isPressed) || (G != null && G.leftTrigger.ReadValue() > 0.4f));
+        public static bool JumpPressed => !Blocked && ((K != null && K.spaceKey.wasPressedThisFrame) || (G != null && G.buttonSouth.wasPressedThisFrame));
+        public static bool CrouchHeld => !Blocked && ((K != null && (K.leftCtrlKey.isPressed || K.cKey.isPressed)) || (G != null && G.buttonEast.isPressed));
+        public static bool SprintHeld => !Blocked && ((K != null && K.leftShiftKey.isPressed) || (G != null && G.leftStickButton.isPressed));
+        public static bool ReloadPressed => !Blocked && ((K != null && K.rKey.wasPressedThisFrame) || (G != null && G.buttonWest.wasPressedThisFrame));
+        public static bool SwitchCameraPressed => !Blocked && ((K != null && K.vKey.wasPressedThisFrame) || (G != null && (G.buttonNorth.wasPressedThisFrame || G.dpad.up.wasPressedThisFrame)));
+        public static bool ScoreboardHeld => (K != null && K.tabKey.isPressed) || (G != null && G.selectButton.isPressed);
+        public static bool TeamMenuPressed => (K != null && K.mKey.wasPressedThisFrame);
+        public static bool PausePressed => (K != null && K.escapeKey.wasPressedThisFrame) || (G != null && G.startButton.wasPressedThisFrame);
+        public static bool NextTargetPressed => !Blocked && ((M != null && M.leftButton.wasPressedThisFrame) || (G != null && G.rightShoulder.wasPressedThisFrame));
+        public static bool PrevTargetPressed => !Blocked && ((M != null && M.rightButton.wasPressedThisFrame) || (G != null && G.leftShoulder.wasPressedThisFrame));
+        public static bool FreeCamPressed => !Blocked && ((K != null && K.spaceKey.wasPressedThisFrame) || (G != null && G.buttonSouth.wasPressedThisFrame));
+        public static float UpDown => Blocked ? 0 : ((K != null && K.eKey.isPressed) || (G != null && G.rightShoulder.isPressed) ? 1 : 0) -
+                                                  ((K != null && K.qKey.isPressed) || (G != null && G.leftShoulder.isPressed) ? 1 : 0);
+        public static bool AdminPressed => K != null && K.f2Key.wasPressedThisFrame;
+        public static bool FpsTogglePressed => K != null && K.f3Key.wasPressedThisFrame;
+
+        public static void LockCursor(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+    }
+}
