@@ -56,7 +56,14 @@ const LIST := {
 }
 
 
+## Staat aan zolang de spelmodus Overdrive draait: dan gelden de wapens uit
+## OverdriveRules.WEAPONS in plaats van LIST hierboven.
+static var overdrive := false
+
+
 static func get_def(id: String) -> Dictionary:
+	if overdrive:
+		return OverdriveRules.WEAPONS.get(id, OverdriveRules.WEAPONS[OverdriveRules.START_WEAPON])
 	return LIST.get(id, LIST[DEFAULT])
 
 

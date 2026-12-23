@@ -20,6 +20,11 @@ var yaw := 0.0
 var pitch := 0.0
 var last_input_seq := 0
 
+# Alleen voor Overdrive (zie shared/overdrive_rules.gd)
+var overdrive := false
+var turbo := false
+var airborne := false   # net weggeblazen: één stap niet aan de vloer plakken
+
 var head: Node3D
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _snaps: Array = []   # [tijd, positie, yaw] voor interpolatie
@@ -68,6 +73,9 @@ func setup(id: int, pname: String, p_team: int, color: Color, with_visuals: bool
 ## Eén physics-stap op basis van de huidige input.
 func simulate(delta: float) -> void:
 	rotation.y = yaw
+	if overdrive:
+		_simulate_overdrive(delta)
+		return
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	elif in_jump:
@@ -77,6 +85,17 @@ func simulate(delta: float) -> void:
 	dir = dir.normalized() * minf(in_move.length(), 1.0)
 	velocity.x = dir.x * WALK_SPEED
 	velocity.z = dir.z * WALK_SPEED
+	move_and_slide()
+
+
+## Snelle beweging: vaart opbouwen, bijsturen in de lucht en doorspringen.
+func _simulate_overdrive(delta: float) -> void:
+	var wish := transform.basis * Vector3(in_move.x, 0.0, in_move.y)
+	wish.y = 0.0
+	var grounded := is_on_floor() and not airborne
+	velocity = OverdriveRules.move(velocity, wish, grounded, in_jump, turbo, delta)
+	floor_snap_length = 0.0 if airborne or in_jump else 0.25
+	airborne = false
 	move_and_slide()
 
 

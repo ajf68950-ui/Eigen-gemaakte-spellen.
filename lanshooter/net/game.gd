@@ -17,10 +17,19 @@ const MOUSE_SENS := 0.0025
 const PAD_LOOK_SPEED := 3.0
 const SPECTATOR_SPEED := 12.0
 
+## Map: "dagbesteding" (standaard) of "arena" (oude testarena). Server kiest
+## via "-- --map=..." of omgevingsvariabele LANSHOOTER_MAP; clients krijgen
+## de keuze van de server door.
+var map_id := ""
+var _spawns := [[], []]     # per team: lijst Marker3D's uit de map
+var _spawn_next := [0, 0]   # per team: volgende spawnplek (om de beurt)
+var _spectator_cam: Node3D
+
 var players := {}       # peer_id -> NetPlayer
 var infos := {}         # peer_id -> {"name": String, "team": int}  (team -1 = spectator)
 var ready_peers := {}   # server: peers die de wereld geladen hebben
 
+var overdrive: Node
 var _tick := 0
 var _snap_timer := 0.0
 var _status_timer := 0.0
@@ -45,15 +54,20 @@ func _ready() -> void:
 	var combat: Node = preload("res://net/combat.gd").new()
 	combat.name = "Combat"
 	add_child(combat)
-	_build_test_arena()
+	# Spelmodus Overdrive (net/overdrive.gd); doet niets in de teammodus.
+	overdrive = preload("res://net/overdrive.gd").new()
+	overdrive.name = "Overdrive"
+	add_child(overdrive)
 	if Network.is_server:
+		var args := Network.parse_args()
+		_load_map(str(Network.setting(args, "map", "LANSHOOTER_MAP", GameConfig.DEFAULT_MAP)))
 		multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 		# Vooraf ingestelde namen (Docker: LANSHOOTER_TEAM1 / LANSHOOTER_TEAM2)
 		for t in 2:
 			var preset := OS.get_environment("LANSHOOTER_TEAM%d" % (t + 1))
 			if preset != "":
 				team_names[t] = _clean_team_name(preset, t)
-		print("[server] wereld geladen, wacht op spelers")
+		print("[server] map '%s' geladen, wacht op spelers" % map_id)
 	else:
 		multiplayer.server_disconnected.connect(_on_server_lost)
 		_setup_client_view()
@@ -97,7 +111,9 @@ func client_ready(pname: String, _spectator: bool) -> void:
 	var team := SPECTATOR
 	infos[id] = {"name": pname, "team": team}
 	ready_peers[id] = true
+	set_map.rpc_id(id, map_id)   # eerst de map, daarna pas spelers
 	set_team_names.rpc_id(id, team_names)
+	overdrive.greet(id)
 
 	# Nieuwe peer krijgt eerst iedereen die er al is.
 	for other in infos:
@@ -233,8 +249,16 @@ func spawn_remote(id: int, pname: String, team: int, pos: Vector3) -> void:
 			body.visible = false   # eerste persoon: eigen lijf niet zien
 		camera.reparent(p.head, false)
 		camera.transform = Transform3D.IDENTITY
+		_yaw = _spawn_yaw_near(pos, team)
+		_pitch = 0.0
 	else:
 		p.push_snapshot(Time.get_ticks_msec() / 1000.0, pos, 0.0)
+
+
+@rpc("authority", "call_remote", "reliable")
+func set_map(id: String) -> void:
+	if map_id == "":
+		_load_map(id)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -258,6 +282,9 @@ func receive_snapshot(_server_tick: int, states: Array) -> void:
 		if p == local_player:
 			# Eenvoudige correctie van onze voorspelling (GOK: goed genoeg op LAN;
 			# later echte reconciliatie met input-replay).
+			if overdrive.on:
+				overdrive.reconcile(p, s[1], s[4])   # nauwkeuriger, nodig bij hoge snelheid
+				continue
 			var err: Vector3 = s[1] - p.global_position
 			if err.length() > 2.0:
 				p.global_position = s[1]
@@ -272,7 +299,10 @@ func _client_tick(delta: float) -> void:
 		return
 	var move := Vector2.ZERO
 	var jump := false
-	if Network.bot_mode:
+	if Network.bot_mode and overdrive.on:
+		move = overdrive.bot_move(delta)
+		jump = overdrive.bot_jump()
+	elif Network.bot_mode:
 		_bot_t += delta
 		move = Vector2(0.0, -1.0)
 		_yaw = wrapf(_bot_t * 0.8, -PI, PI)   # loopt rondjes
@@ -294,7 +324,12 @@ func _client_tick(delta: float) -> void:
 	local_player.in_jump = jump
 	local_player.yaw = _yaw
 	local_player.pitch = _pitch
+	if overdrive.on and overdrive.pause_until > 0.0:
+		local_player.in_move = Vector2.ZERO   # eindstand in beeld
+		local_player.in_jump = false
 	local_player.simulate(delta)   # voorspelling, zodat het direct voelt
+	if overdrive.on:
+		overdrive.remember(_input_seq, local_player.global_position)
 	local_player.head.rotation.x = _pitch
 	submit_input.rpc_id(1, _input_seq, move, _yaw, _pitch, jump)
 
@@ -368,6 +403,7 @@ func _setup_client_view() -> void:
 func _update_hud() -> void:
 	if _hud == null:
 		return
+	_hud.visible = not overdrive.on   # Overdrive heeft een eigen scherm
 	_hud.text = "%s | %s | spelers: %d | ping: %d ms\nKlik = muis vast, Esc = los" % [
 		Network.player_name, _team_label(my_team), players.size(), Network.get_ping_ms()]
 
@@ -382,10 +418,12 @@ func _on_server_lost() -> void:
 
 func _create_player(id: int, pname: String, team: int, pos: Vector3) -> NetPlayer:
 	var p := NetPlayer.new()
-	p.setup(id, pname, team, TEAM_COLORS[team], _visuals)
+	var color: Color = OverdriveRules.color_of(id) if overdrive.on else TEAM_COLORS[team]
+	p.overdrive = overdrive.on
+	p.setup(id, pname, team, color, _visuals)
 	add_child(p)
 	p.global_position = pos
-	p.yaw = PI if team == 0 else 0.0   # kijk naar het midden
+	p.yaw = _spawn_yaw_near(pos, team)   # kijk zoals de spawnplek wijst
 	players[id] = p
 	return p
 
@@ -403,8 +441,63 @@ func _team_label(team: int) -> String:
 
 
 func _spawn_point(team: int) -> Vector3:
+	var list: Array = _spawns[team]
+	if not list.is_empty():
+		# Om de beurt: bij 12 spelers en 12 plekken staat niemand op een ander.
+		var m: Node3D = list[_spawn_next[team] % list.size()]
+		_spawn_next[team] += 1
+		return m.global_position + Vector3(0, 0.05, 0)
 	var z := -20.0 if team == 0 else 20.0
 	return Vector3(randf_range(-8.0, 8.0), 1.0, z + randf_range(-2.0, 2.0))
+
+
+## Kijkrichting van de spawnplek die het dichtst bij pos ligt.
+func _spawn_yaw_near(pos: Vector3, team: int) -> float:
+	var best := INF
+	var yaw := PI if team == 0 else 0.0
+	if team < 0 or team > 1:
+		return yaw
+	for m in _spawns[team]:
+		var d: float = (m as Node3D).global_position.distance_squared_to(pos)
+		if d < best:
+			best = d
+			yaw = (m as Node3D).global_rotation.y
+	return yaw
+
+
+## Laadt een map uit GameConfig.MAPS. Onbekend of "arena" = oude testarena.
+func _load_map(id: String) -> void:
+	map_id = id
+	var info: Dictionary = GameConfig.MAPS.get(id, {})
+	var path: String = info.get("world", "")
+	if path == "" or not ResourceLoader.exists(path):
+		if id != "arena":
+			push_warning("Map '%s' onbekend, testarena wordt gebruikt" % id)
+		map_id = "arena"
+		_build_test_arena()
+		return
+	var world: Node3D = load(path).instantiate()
+	world.name = "Map"
+	if not _visuals:
+		# Server zonder scherm: licht en lucht overslaan.
+		for n in ["WorldEnvironment", "Sun"]:
+			var c := world.get_node_or_null(n)
+			if c:
+				world.remove_child(c)
+				c.free()
+	add_child(world)
+	move_child(world, 0)
+	for m in world.find_children("*", "Marker3D", true, false):
+		if m.is_in_group("spawn_a"):
+			_spawns[0].append(m)
+		elif m.is_in_group("spawn_b"):
+			_spawns[1].append(m)
+	_spectator_cam = world.get_node_or_null("SpectatorCam")
+	if camera and _spectator_cam and local_player == null:
+		camera.global_transform = _spectator_cam.global_transform
+		_pitch = _spectator_cam.global_rotation.x
+		_yaw = _spectator_cam.global_rotation.y
+	print("[game] map '%s': %d + %d spawnplekken" % [map_id, _spawns[0].size(), _spawns[1].size()])
 
 
 ## Tijdelijke testarena (vloer + kratten). Wordt vervangen door de echte

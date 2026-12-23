@@ -32,6 +32,22 @@ De eerste keer importeert Godot de bestanden; dat duurt even.
   op lagere resolutie getekend, de menu's blijven scherp.
 - Laat V-Sync aan om haperen te voorkomen.
 
+## Overdrive (ieder voor zich, met powerups)
+
+Tweede spelmodus naast de teammodus: heel snel bewegen, wapens, leven, pantser en
+powerups oppakken. De eerste met 30 frags wint, na 10 minuten wint wie voorstaat.
+
+- Tegen bots: hoofdmenu, *Spelen*, *Overdrive tegen bots*.
+- Als server: `FrontlineForge.console.exe --headless -- --server --mode=overdrive --bots=7`
+  (Docker: `LANSHOOTER_MODE=overdrive`, `LANSHOOTER_BOTS`, `LANSHOOTER_FRAG_LIMIT`,
+  `LANSHOOTER_ROUND_MINUTES`). Zonder `--mode` draait de server de teammodus.
+- Getallen: `shared/overdrive_rules.gd`. Server: `net/overdrive_server.gd`. Beeld en
+  geluid: `client/overdrive_view.gd` en `client/overdrive_hud.gd`.
+- Eigen oppakplekken in een map: zet `Marker3D`'s in de groep `pickup` met metadata
+  `item` (`rocket`, `mega`, `armor_heavy`, `powerup` enz.). Zonder die markers verdeelt
+  de server alles zelf over de map.
+- Een nieuwe client werkt nog met een oudere server, maar dan alleen in de teammodus.
+
 ## Mappenindeling
 
 | Map | Inhoud |

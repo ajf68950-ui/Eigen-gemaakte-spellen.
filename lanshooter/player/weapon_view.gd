@@ -49,7 +49,7 @@ func _mat(key: String) -> StandardMaterial3D:
 			m.albedo_color = Color(0.32, 0.2, 0.11)
 			m.roughness = 0.6
 		"glass":
-			m.albedo_color = Color(0.25, 0.45, 0.6, 0.6)
+			m.albedo_color = Color(0.25, 0.45, 0.6, 0.12)
 			m.metallic = 0.9
 			m.roughness = 0.05
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -79,6 +79,10 @@ func build(id: String, fp: bool) -> void:
 			_build_sniper()
 		"pistol":
 			_build_pistol()
+		"shotgun":
+			_build_shotgun()
+		"rocket":
+			_build_rocket()
 		_:
 			_build_rifle()
 	_model.add_child(_muzzle)
@@ -155,9 +159,12 @@ func _build_rifle() -> void:
 	_box(Vector3(0.044, 0.1, 0.02), Vector3(0, -0.025, 0.37), "dark")
 	# reflexvizier
 	_box(Vector3(0.036, 0.012, 0.06), Vector3(0, 0.045, -0.02), "dark")
-	_tube(0.018, 0.05, -0.02, 0.07, "dark", 12)
-	_tube(0.014, 0.002, -0.044, 0.07, "glass", 12)
-	_tube(0.0022, 0.001, -0.02, 0.07, "red", 6)
+	# open frame (geen dichte buis), zodat je er bij het richten doorheen kijkt
+	_box(Vector3(0.004, 0.036, 0.05), Vector3(-0.017, 0.07, -0.02), "dark")
+	_box(Vector3(0.004, 0.036, 0.05), Vector3(0.017, 0.07, -0.02), "dark")
+	_box(Vector3(0.038, 0.004, 0.05), Vector3(0, 0.088, -0.02), "dark")
+	_tube(0.015, 0.002, -0.044, 0.07, "glass", 12)
+	_tube(0.0018, 0.001, -0.03, 0.07, "red", 6)
 	_muzzle.position = Vector3(0, 0.005, -0.66)
 
 
@@ -176,9 +183,12 @@ func _build_smg() -> void:
 	_box(Vector3(0.008, 0.008, 0.2), Vector3(-0.018, 0.01, 0.2), "steel")
 	_box(Vector3(0.044, 0.07, 0.012), Vector3(0, -0.015, 0.3), "dark")
 	# vizier: open richtmiddelen
-	_box(Vector3(0.006, 0.02, 0.008), Vector3(0, 0.07, -0.1), "dark")
-	_box(Vector3(0.024, 0.02, 0.008), Vector3(0, 0.07, 0.08), "dark")
-	_sight_y = 0.075
+	# korrel voor, achtervizier met keep: toppen op ooghoogte 0.08
+	_box(Vector3(0.005, 0.02, 0.008), Vector3(0, 0.07, -0.1), "dark")
+	_box(Vector3(0.024, 0.008, 0.008), Vector3(0, 0.064, 0.08), "dark")
+	_box(Vector3(0.006, 0.016, 0.008), Vector3(-0.011, 0.072, 0.08), "dark")
+	_box(Vector3(0.006, 0.016, 0.008), Vector3(0.011, 0.072, 0.08), "dark")
+	_sight_y = 0.08
 	_muzzle.position = Vector3(0, 0.01, -0.39)
 
 
@@ -223,6 +233,45 @@ func _build_pistol() -> void:
 	_box(Vector3(0.024, 0.01, 0.006), Vector3(0, 0.042, 0.045), "dark")
 	_sight_y = 0.048
 	_muzzle.position = Vector3(0, 0.02, -0.15)
+
+
+## Donderbus: korte dubbelloops met pomp (Overdrive).
+func _build_shotgun() -> void:
+	_box(Vector3(0.055, 0.075, 0.2), Vector3(0, 0, 0.02), "steel")
+	_box(Vector3(0.057, 0.03, 0.07), Vector3(0, 0.0, 0.0), "dark")
+	for x in [-0.02, 0.02]:
+		var barrel := _tube(0.018, 0.42, -0.28, 0.018, "steel", 12)
+		barrel.position.x = x
+		var ring := _tube(0.022, 0.03, -0.48, 0.018, "dark", 12)
+		ring.position.x = x
+	_tube(0.016, 0.34, -0.24, -0.022, "dark", 10)
+	_tube(0.032, 0.14, -0.26, -0.018, "wood", 10)   # pomp
+	for i in 4:
+		_box(Vector3(0.066, 0.008, 0.01), Vector3(0, -0.018, -0.21 - i * 0.03), "dark")
+	_box(Vector3(0.038, 0.1, 0.05), Vector3(0, -0.075, 0.11), "wood", Vector3(0.45, 0, 0))
+	_box(Vector3(0.042, 0.075, 0.2), Vector3(0, -0.035, 0.22), "wood", Vector3(0.12, 0, 0))
+	_box(Vector3(0.044, 0.09, 0.02), Vector3(0, -0.048, 0.325), "dark", Vector3(0.12, 0, 0))
+	_box(Vector3(0.008, 0.014, 0.008), Vector3(0, 0.044, -0.47), "tan")
+	_sight_y = 0.055
+	_muzzle.position = Vector3(0, 0.018, -0.5)
+
+
+## Hamer: raketwerper met dikke buis en trommel (Overdrive).
+func _build_rocket() -> void:
+	_tube(0.05, 0.62, -0.18, 0.02, "polymer", 16)
+	_tube(0.062, 0.07, -0.5, 0.02, "dark", 16)
+	_tube(0.045, 0.012, -0.538, 0.02, "steel", 16)
+	_tube(0.036, 0.02, -0.545, 0.02, "dark", 16)
+	_tube(0.056, 0.1, 0.16, 0.02, "dark", 16, 0.07)
+	for z in [-0.36, -0.12, 0.06]:
+		_tube(0.054, 0.018, z, 0.02, "steel", 16)
+	_tube(0.075, 0.12, -0.02, -0.03, "tan", 12)      # trommel
+	_box(Vector3(0.036, 0.11, 0.045), Vector3(0, -0.12, 0.1), "polymer", Vector3(0.3, 0, 0))
+	_box(Vector3(0.034, 0.09, 0.04), Vector3(0, -0.075, -0.27), "polymer")
+	_box(Vector3(0.012, 0.05, 0.05), Vector3(0, 0.09, -0.05), "dark")
+	_box(Vector3(0.05, 0.008, 0.05), Vector3(0, 0.118, -0.05), "dark")
+	_sight_y = 0.135
+	_muzzle.position = Vector3(0, 0.02, -0.57)
 
 
 func _build_flash() -> void:
@@ -298,6 +347,8 @@ func _process(delta: float) -> void:
 	var pos := HIP_POS.lerp(Vector3(AIM_POS.x, -_sight_y, AIM_POS.z), _aim)
 	if weapon == "pistol":
 		pos += Vector3(0, -0.015, 0.06) * (1.0 - _aim)
+	elif weapon == "rocket":
+		pos += Vector3(0.05, -0.09, -0.12) * (1.0 - _aim)   # dikke buis: uit het beeld
 	var sway := Vector3(sin(_sway_t * 1.3), sin(_sway_t * 2.6) * 0.5, 0) * 0.003 * (1.0 - _aim)
 	var rot := Vector3(_kick * 0.09, 0, 0)
 	if _reload_t > 0.0:

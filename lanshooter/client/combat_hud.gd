@@ -86,6 +86,9 @@ func _draw_hud() -> void:
 		_root.draw_string(_font, Vector2(size.x - w - 24, y), f[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(f[2], a))
 		y += 30
 
+	if c.game.overdrive.on:
+		_draw_overdrive(size, mid)
+		return
 	if c.dead_until > 0.0:
 		_draw_dead(size, maxf(c.dead_until - t, 0.0))
 		return
@@ -101,22 +104,7 @@ func _draw_hud() -> void:
 	elif c.my_weapon != "rifle":
 		_root.draw_circle(mid, 1.6, Color(1, 1, 1, 0.8))
 
-	# hitmarker
-	if _hit_t > 0.0:
-		var col := Color(1, 1, 1) if not _hit_head else UiTheme.ACCENT
-		if _hit_kill:
-			col = Color(1, 0.25, 0.2)
-		var s := 7.0 + (_hit_t * 10.0)
-		for sx in [-1, 1]:
-			for sy in [-1, 1]:
-				var v := Vector2(sx, sy)
-				_root.draw_line(mid + v * 5.0, mid + v * s, Color(col, minf(_hit_t * 6.0, 1.0)), 2.0, true)
-
-	# schade-richting: rode boog rond het midden
-	for dd in _damage_dirs:
-		var ang: float = dd[0] - PI / 2
-		_root.draw_arc(mid, 90.0, ang - 0.35, ang + 0.35, 16, Color(1, 0.15, 0.1, clampf(dd[1], 0, 1) * 0.8), 6.0, true)
-
+	_draw_hits(mid)
 	# leven linksonder
 	var me := multiplayer.get_unique_id()
 	var hp := int(c.health.get(me, 100))
@@ -156,6 +144,35 @@ func _draw_hud() -> void:
 
 	_root.draw_string(_font, Vector2(size.x - 300, size.y - 100), "M = team/wapen   R = herladen   RMB = richten",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.4))
+
+
+## Overdrive heeft een eigen HUD; hier alleen vizier, treffers en richtkijker.
+func _draw_overdrive(size: Vector2, mid: Vector2) -> void:
+	if not combat.is_alive() or combat.dead_until > 0.0:
+		return
+	if combat.aiming and combat.my_weapon == "sniper" and combat.game.camera.fov < 32.0:
+		_draw_scope(size)
+	else:
+		_draw_crosshair(mid, Weapons.get_def(combat.my_weapon))
+	_draw_hits(mid)
+
+
+## Hitmarker en rode bogen voor de richting van schade.
+func _draw_hits(mid: Vector2) -> void:
+	if _hit_t > 0.0:
+		var col := Color(1, 1, 1) if not _hit_head else UiTheme.ACCENT
+		if _hit_kill:
+			col = Color(1, 0.25, 0.2)
+		var s := 7.0 + (_hit_t * 10.0)
+		for sx in [-1, 1]:
+			for sy in [-1, 1]:
+				var v := Vector2(sx, sy)
+				_root.draw_line(mid + v * 5.0, mid + v * s, Color(col, minf(_hit_t * 6.0, 1.0)), 2.0, true)
+
+	# schade-richting: rode boog rond het midden
+	for dd in _damage_dirs:
+		var ang: float = dd[0] - PI / 2
+		_root.draw_arc(mid, 90.0, ang - 0.35, ang + 0.35, 16, Color(1, 0.15, 0.1, clampf(dd[1], 0, 1) * 0.8), 6.0, true)
 
 
 func _draw_crosshair(mid: Vector2, d: Dictionary) -> void:

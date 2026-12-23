@@ -13,6 +13,23 @@ const DEFAULT_PORT := 8832 # Standaard serverpoort (UDP), gekozen door Aljan.
 const SETTINGS_PATH := "user://settings.cfg"
 const TESTMAP_SCENE := "res://maps/testmap/testmap.tscn"
 
+## Speelbare mappen. "solo" = alleen rondlopen vanuit het menu,
+## "world" = alleen de wereld + spawnplekken, voor de server en online spelen.
+const MAPS := {
+	"dagbesteding": {
+		"name": "Dagbesteding",
+		"solo": "res://maps/dagbesteding/dagbesteding.tscn",
+		"world": "res://maps/dagbesteding/dagbesteding_world.tscn",
+	},
+	"arena": {
+		"name": "Testarena",
+	},
+}
+## GOK: nieuwe map is meteen de standaard op de server. Oude arena: "-- --map=arena".
+const DEFAULT_MAP := "dagbesteding"
+const JOIN_SCENE := "res://net/join_test.tscn"
+const SERVER_SCENE := "res://server/server_main.tscn"
+
 ## Standaardwaarden. Laag gekozen zodat het spel soepel loopt op een
 ## OptiPlex 3070 met alleen Intel UHD 630 graphics.
 const DEFAULTS := {
@@ -30,6 +47,8 @@ const DEFAULTS := {
 		"fov": 80.0,
 		"render_scale": 0.75,
 		"max_fps": 0,
+		## Grafische kwaliteit: "low", "medium" of "high" (schaduwen, LOD, MSAA).
+		"quality": "medium",
 	},
 	"audio": {
 		"master_volume": 0.8,
@@ -41,6 +60,8 @@ var settings: Dictionary = {}
 
 func _ready() -> void:
 	load_settings()
+	if OS.has_feature("dedicated_server") or "--server" in OS.get_cmdline_user_args():
+		_start_server_instead_of_menu.call_deferred()
 	if not is_dedicated_server():
 		apply_settings()
 
@@ -51,6 +72,14 @@ func is_dedicated_server() -> bool:
 	return OS.has_feature("dedicated_server") \
 		or DisplayServer.get_name() == "headless" \
 		or "--server" in OS.get_cmdline_user_args()
+
+
+## Start je het spel met "-- --server" (of als headless server-build), dan
+## gaat het hoofdmenu meteen door naar de dedicated server.
+func _start_server_instead_of_menu() -> void:
+	var scene := get_tree().current_scene
+	if scene and scene.scene_file_path == ProjectSettings.get_setting("application/run/main_scene"):
+		get_tree().change_scene_to_file(SERVER_SCENE)
 
 
 func get_value(section: String, key: String) -> Variant:

@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> void:
 ## Client -> server: ik wil in team 0/1, of AUTO_TEAM, of SPECTATOR (-1).
 @rpc("any_peer", "call_remote", "reliable")
 func request_team(team: int) -> void:
-	if not Network.is_server:
+	if not Network.is_server or game.overdrive.on:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if not game.infos.has(id):
@@ -114,7 +114,7 @@ func request_team(team: int) -> void:
 ## en nog niet leeft; leef je al, dan krijg je het bij de volgende spawn.
 @rpc("any_peer", "call_remote", "reliable")
 func request_loadout(weapon: String) -> void:
-	if not Network.is_server:
+	if not Network.is_server or game.overdrive.on:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if not game.infos.has(id) or not Weapons.is_valid(weapon):
@@ -501,7 +501,7 @@ func _remove_body(id: int) -> void:
 # ================================================================ client: schieten
 
 func is_menu_open() -> bool:
-	return prematch != null and prematch.is_open()
+	return (prematch != null and prematch.is_open()) or game.overdrive.menu_open()
 
 
 func is_alive() -> bool:
@@ -509,6 +509,8 @@ func is_alive() -> bool:
 
 
 func _client_tick(delta: float) -> void:
+	if game.overdrive.on:
+		return   # net/overdrive.gd regelt schieten en wapens
 	if not is_alive():
 		return
 	var d := Weapons.get_def(my_weapon)
@@ -579,7 +581,7 @@ func _request_reload() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Network.is_server:
+	if Network.is_server or game.overdrive.on:
 		return
 	var reload := false
 	var menu := false
