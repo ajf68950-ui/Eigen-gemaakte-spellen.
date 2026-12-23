@@ -230,7 +230,8 @@ namespace FF.EditorTools
         static void BakeVertices(List<MeshRenderer> list, Light sun)
         {
             var toSun = sun != null ? -sun.transform.forward : Vector3.up;
-            int channel = sun != null ? Mathf.Max(0, sun.bakingOutput.probeOcclusionLightIndex) : 0;
+            // URP leest de zonschaduw in probes uit het kanaal van de shadowmask; probeOcclusionLightIndex is een lampnummer (kan > 3 zijn).
+            int channel = sun != null ? Mathf.Clamp(sun.bakingOutput.occlusionMaskChannel, 0, 3) : 0;
             var res = new Color[1];
             var dirs = new Vector3[1];
             foreach (var r in list)
