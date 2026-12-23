@@ -7,7 +7,6 @@ const WALK_SPEED := 5.0
 const JUMP_VELOCITY := 4.5
 const CROUCH_SPEED := 2.2
 const PRONE_SPEED := 0.9
-const LEAN_SPEED := 2.8
 const INTERP_DELAY := 0.1   # andere spelers 100 ms "in het verleden" tonen voor vloeiende beweging
 
 var peer_id := 0
@@ -35,8 +34,7 @@ var low := 0.0
 var lean := 0.0
 
 var model: CharacterModel   # alleen bij andere spelers in beeld
-var _shape: CapsuleShape3D
-var _col: CollisionShape3D
+var body: StanceBody        # hurken, liggen en leunen (server en eigen client)
 var _speed := 0.0
 var head: Node3D
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
@@ -57,8 +55,7 @@ func setup(id: int, pname: String, p_team: int, color: Color, with_visuals: bool
 	col.shape = cap
 	col.position.y = 0.9
 	add_child(col)
-	_shape = cap
-	_col = col
+	body = StanceBody.new(self, col)
 
 	head = Node3D.new()
 	head.name = "Head"
@@ -88,7 +85,13 @@ func simulate(delta: float) -> void:
 	if overdrive:
 		_simulate_overdrive(delta)
 		return
-	_update_pose(delta)
+	body.want = in_stance
+	body.want_lean = in_lean
+	body.update(delta)
+	stance = body.stance
+	low = body.low
+	lean = body.lean
+	head.position = BodyPose.eye(low, lean)
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	elif in_jump and stance == BodyPose.STAND:
@@ -97,71 +100,10 @@ func simulate(delta: float) -> void:
 	dir.y = 0.0
 	dir = dir.normalized() * minf(in_move.length(), 1.0)
 	var speed: float = [WALK_SPEED, CROUCH_SPEED, PRONE_SPEED][stance]
-	if absf(lean) > 0.3:
-		speed = minf(speed, LEAN_SPEED)
-	dir *= speed
-	if stance == BodyPose.PRONE:
-		# Benen niet door een muur laten steken: naar voren schuiven
-		var short := BodyPose.PRONE_BEHIND - room_behind(yaw)
-		if short > 0.02:
-			dir -= transform.basis.z * minf(short / delta, 3.0)
+	dir = body.limit_speed(dir * speed, delta)
 	velocity.x = dir.x
 	velocity.z = dir.z
 	move_and_slide()
-
-
-## Houding bijwerken. Draait op de server en op de eigen client precies gelijk.
-func _update_pose(delta: float) -> void:
-	var want := clampi(in_stance, BodyPose.STAND, BodyPose.PRONE)
-	if want == BodyPose.PRONE and stance != BodyPose.PRONE and not can_lie():
-		want = stance
-	while want < stance and not _head_room(BodyPose.HEIGHTS[want]):
-		want += 1   # iets boven je hoofd: zo laag blijven als nodig
-	if want != stance:
-		stance = want
-		_shape.height = BodyPose.HEIGHTS[stance]
-		_col.position.y = _shape.height * 0.5
-	low = move_toward(low, float(stance), delta * (2.2 if low > 1.0 or stance == BodyPose.PRONE else 5.0))
-
-	var side := clampf(in_lean, -1.0, 1.0)
-	if stance == BodyPose.PRONE or not is_on_floor():
-		side = 0.0
-	if side != 0.0:
-		# Muur naast je: dan leun je maar zo ver als past
-		var room := _sweep(BodyPose.eye(low, 0.0), Vector3(signf(side), 0, 0), BodyPose.LEAN_SIDE + 0.02, 0.16)
-		side *= clampf((room - 0.02) / BodyPose.LEAN_SIDE, 0.0, 1.0)
-	lean = move_toward(lean, side, delta * 5.0)
-	head.position = BodyPose.eye(low, lean)
-
-
-## Past je lichaam hier languit, eventueel na een stukje naar voren schuiven?
-func can_lie() -> bool:
-	if not is_on_floor():
-		return false
-	return room_behind(yaw) + _sweep(Vector3(0, 0.4, 0), Vector3.FORWARD, 1.8, 0.18) + 0.18 - 0.36 >= BodyPose.PRONE_BEHIND
-
-
-## Vrije ruimte vlak boven de grond achter je, als je die kant op zou kijken.
-func room_behind(at_yaw: float) -> float:
-	var back := Basis(Vector3.UP, at_yaw - rotation.y) * Vector3.BACK
-	return _sweep(Vector3(0, 0.4, 0), back, BodyPose.PRONE_BEHIND - 0.18, 0.18) + 0.18
-
-
-## Hoe ver komt een bol vanaf een lokaal punt in een lokale richting?
-func _sweep(from: Vector3, dir: Vector3, dist: float, radius: float) -> float:
-	var q := PhysicsShapeQueryParameters3D.new()
-	var ball := SphereShape3D.new()
-	ball.radius = radius
-	q.shape = ball
-	q.transform = Transform3D(Basis(), global_transform * from)
-	q.motion = global_basis * dir * dist
-	q.exclude = [get_rid()]
-	return get_world_3d().direct_space_state.cast_motion(q)[0] * dist
-
-
-func _head_room(height: float) -> bool:
-	var need := height - 0.35 - 0.3
-	return need <= 0.0 or _sweep(Vector3(0, 0.35, 0), Vector3.UP, need, 0.3) >= need - 0.01
 
 
 ## Snelle beweging: vaart opbouwen, bijsturen in de lucht en doorspringen.

@@ -42,10 +42,13 @@ func _run() -> void:
 	await process_frame
 	for i in models.size():
 		_check_hits(models[i], POSES[i])
+	var shots := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
-			await _photos(world, a.substr(8))
+			shots = a.substr(8)
+			await _photos(world, shots)
 	await _check_movement(world)
+	await _check_solo(world, shots)
 	print("[houding] klaar, %d fouten" % _bad)
 	quit(1 if _bad > 0 else 0)
 
@@ -137,7 +140,42 @@ func _check_movement(world: Node3D) -> void:
 	await _sim(p, 0.3)
 	p.in_stance = BodyPose.PRONE
 	await _sim(p, 1.2)
-	_check(p.stance == BodyPose.PRONE and p.room_behind(p.yaw) > BodyPose.PRONE_BEHIND - 0.05, "benen door de muur: %s" % p.room_behind(p.yaw))
+	_check(p.stance == BodyPose.PRONE and p.body.room_behind(p.yaw) > BodyPose.PRONE_BEHIND - 0.05, "benen door de muur: %s" % p.body.room_behind(p.yaw))
+
+
+## Dezelfde houdingen bij de speler die alleen rondloopt, via echte toetsen.
+func _check_solo(world: Node3D, shots: String) -> void:
+	var p: Player = load("res://player/player.tscn").instantiate()
+	p.position = Vector3(8, 0.05, 8)
+	world.add_child(p)
+	p.set_third_person(true, false)
+	await _wait(0.4)
+	for step in [["liggen", KEY_Z, 2.0, 0.0], ["opstaan", KEY_SPACE, 0.0, 0.0], ["hurken", KEY_CTRL, 1.0, 0.0],
+			["links", KEY_Q, 0.0, -1.0], ["rechts", KEY_E, 0.0, 1.0]]:
+		_key(step[1], true)
+		await _wait(1.2)
+		_check(absf(p.body.low - step[2]) < 0.01 and absf(p.body.lean - step[3]) < 0.01,
+			"alleen rondlopen, %s: low %.2f lean %.2f" % [step[0], p.body.low, p.body.lean])
+		_check(p.global_position.y < 0.1, "%s: springt mee" % step[0])
+		if shots != "":
+			await process_frame
+			root.get_texture().get_image().save_png(shots.path_join("solo-%s.png" % step[0]))
+		_key(step[1], false)
+		await _wait(0.5)
+	p.queue_free()
+
+
+func _key(code: Key, down: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = code
+	ev.keycode = code
+	ev.pressed = down
+	Input.parse_input_event(ev)
+
+
+func _wait(seconds: float) -> void:
+	for i in int(seconds * 60.0):
+		await physics_frame
 
 
 func _sim(p: Node, seconds: float) -> void:

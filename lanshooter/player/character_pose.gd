@@ -45,6 +45,11 @@ static func apply(model: CharacterModel, gun: Node3D, low: float, lean: float, p
 			* Basis(Vector3.RIGHT, (knee_l if side < 0.0 else knee_r) - deg_to_rad(105.0) * cr)
 
 	if gun == null:
+		# Zonder wapen: liggend steun je op je onderarmen
+		for arm: Node3D in [model._arm_l, model._arm_r]:
+			arm.rotation.x = lerpf(arm.rotation.x, deg_to_rad(125.0), lying)
+		for elbow: Node3D in [model._elbow_l, model._elbow_r]:
+			elbow.rotation.x = lerpf(elbow.rotation.x, deg_to_rad(50.0), lying)
 		return
 	# Wapen: aan de romp, liggend voor je op de grond
 	var held := torso * Transform3D(Basis(Vector3.RIGHT, pitch - bend), Vector3(0.16, 1.33, -0.3))

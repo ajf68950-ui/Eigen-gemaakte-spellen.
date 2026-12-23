@@ -48,7 +48,7 @@ func client_step(p: Node, delta: float, jump: bool, blocked: bool) -> bool:
 			_bot_stance()
 			jump = false
 	else:
-		jump = input.update(delta, jump, blocked, p.can_lie)
+		jump = input.update(delta, jump, blocked, p.body.can_lie)
 	p.in_stance = input.stance
 	p.in_lean = input.lean
 	_seq += 1

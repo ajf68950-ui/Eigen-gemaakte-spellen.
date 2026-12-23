@@ -333,7 +333,9 @@ func _client_tick(delta: float) -> void:
 			_pad_look(delta)
 	_input_seq += 1
 	jump = stance.client_step(local_player, delta, jump, not Network.bot_mode and $Combat.is_menu_open())
-	_limit_prone_look()
+	_pitch = local_player.body.limit_pitch(_pitch, 1.5)
+	if not local_player.body.can_turn(_yaw):
+		_yaw = local_player.yaw   # benen zouden door de muur gaan
 	local_player.in_move = move
 	local_player.in_jump = jump
 	local_player.yaw = _yaw
@@ -347,18 +349,6 @@ func _client_tick(delta: float) -> void:
 	local_player.head.rotation.x = _pitch
 	camera.rotation.z = -deg_to_rad(BodyPose.LEAN_ROLL) * BodyPose.lean_now(local_player.low, local_player.lean)
 	submit_input.rpc_id(1, _input_seq, move, _yaw, _pitch, jump)
-
-
-## Liggend kijk je minder ver omhoog en omlaag, en draai je niet met je benen
-## door een muur.
-func _limit_prone_look() -> void:
-	var p := local_player
-	var lying := clampf(p.low - 1.0, 0.0, 1.0)
-	_pitch = clampf(_pitch, lerpf(-1.5, -0.52, lying), lerpf(1.5, 0.78, lying))
-	if p.stance == BodyPose.PRONE:
-		var room: float = p.room_behind(_yaw)
-		if room < BodyPose.PRONE_BEHIND - 0.15 and room < p.room_behind(p.yaw):
-			_yaw = p.yaw
 
 
 ## Soldaat voor een andere speler, met een armband in de teamkleur.
