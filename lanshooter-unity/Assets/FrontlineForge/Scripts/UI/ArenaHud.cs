@@ -90,9 +90,9 @@ namespace FF
                     string id = Weapons.ArenaOrder[i];
                     bool have = p.Ammo.TryGetValue(id, out int n), now = p.WeaponId == id;
                     if (now) n = p.Mag;
-                    _slots[i].back.color = now ? new Color(0.55f, 0.33f, 0.1f, 0.85f) : new Color(0, 0, 0, have ? 0.45f : 0.2f);
+                    _slots[i].back.color = now ? new Color(0.55f, 0.33f, 0.1f, 0.9f) : new Color(0, 0, 0, have ? 0.6f : 0.45f);
                     _slots[i].text.text = $"{i + 1} {Short(id)}\n{(!have ? "-" : id == Weapons.ArenaStart ? "∞" : n.ToString())}";
-                    _slots[i].text.color = !have || n <= 0 ? new Color(0.6f, 0.6f, 0.6f, 0.6f) : UiKit.TextColor;
+                    _slots[i].text.color = !have || n <= 0 ? new Color(0.78f, 0.78f, 0.78f, 0.75f) : UiKit.TextColor;
                 }
 
             int row = 0; var tint = Color.clear;
@@ -117,7 +117,7 @@ namespace FF
             var c = t.color; c.a = Mathf.Clamp01((until - Time.time) * 2.5f); t.color = c;
         }
 
-        static string Short(string id)
+        public static string Short(string id)
         {
             switch (id)
             {
