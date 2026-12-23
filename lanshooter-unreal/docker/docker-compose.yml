@@ -1,0 +1,16 @@
+# Frontline Forge (Unreal) server op ZimaOS.
+# Poort 8832/UDP (dezelfde als de Godot-server: draai ze niet tegelijk,
+# of zet hier links een andere poort, bijv. "8833:8832/udp").
+services:
+  frontlineforge-unreal:
+    image: frontlineforge-unreal-server:latest
+    container_name: frontlineforge-unreal
+    restart: unless-stopped
+    ports:
+      - "8832:8832/udp"
+    environment:
+      LANSHOOTER_TEAM1: "Team 1"
+      LANSHOOTER_TEAM2: "Team 2"
+      LANSHOOTER_ADMIN_PASSWORD: "verander-mij"
+      LANSHOOTER_SCORE_LIMIT: "50"
+      LANSHOOTER_ROUND_MINUTES: "15"
