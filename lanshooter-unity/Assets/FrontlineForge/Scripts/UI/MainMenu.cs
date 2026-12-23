@@ -59,20 +59,21 @@ namespace FF
             back.Box(new Vector3(0, 2.5f, -2.5f), new Vector3(12, 6, 0.2f));
             back.Attach(_stage, "Muur", MatLib.Get("brick"));
 
-            AddLight(new Vector3(1.6f, 2.6f, 2.2f), new Color(1f, 0.78f, 0.52f), 6f, 8f);    // warm hoofdlicht
+            // Alleen het hoofdlicht werpt schaduw (een puntlicht kost 6 schaduwkaarten; 3 pasten niet in de atlas).
+            AddLight(new Vector3(1.6f, 2.6f, 2.2f), new Color(1f, 0.78f, 0.52f), 6f, 8f, Settings.Quality > 0);    // warm hoofdlicht
             AddLight(new Vector3(-2.2f, 1.8f, 1.2f), new Color(0.45f, 0.55f, 0.75f), 2.2f, 7f); // koel randlicht
             AddLight(new Vector3(0f, 3f, -1.6f), new Color(1f, 0.7f, 0.45f), 3f, 5f);            // achter
             RefreshPreview();
         }
 
-        void AddLight(Vector3 pos, Color c, float intensity, float range)
+        void AddLight(Vector3 pos, Color c, float intensity, float range, bool shadow = false)
         {
             var l = new GameObject("Licht").AddComponent<Light>();
             l.transform.SetParent(_stage, false);
             l.transform.localPosition = pos;
             l.type = LightType.Point;
             l.color = c; l.intensity = intensity; l.range = range;
-            l.shadows = LightShadows.Soft;
+            l.shadows = shadow ? LightShadows.Hard : LightShadows.None;
         }
 
         public void RefreshPreview(CharacterData data = null)
