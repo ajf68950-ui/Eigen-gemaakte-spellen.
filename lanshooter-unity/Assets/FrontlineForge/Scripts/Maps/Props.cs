@@ -466,6 +466,82 @@ namespace FF
             k.Collide(At(t, V(0, 0.425f, 0)), V(w, 0.85f, 0.42f));
         }
 
+        // ------------------------------------------------ dekking met ronde vormen
+
+        /// <summary>Muur van zandzakken langs X, 2,4 m lang. Laag = 1,05 m (gehurkt eroverheen schieten), hoog = 2,05 m (staand volledig gedekt).</summary>
+        public static void Sandbags(MapKit k, Matrix4x4 t, bool high = false)
+        {
+            k.Model(t, high ? "bags_high" : "bags_low");
+            float h = high ? 2.04f : 1.05f;
+            k.Collide(At(t, V(0, (h - 0.3f) / 2f, 0)), V(2.4f, h - 0.3f, 0.38f));
+            k.Collide(At(t, V(0, h - 0.15f, 0)), V(1.95f, 0.3f, 0.36f));   // bovenste rijen zijn korter
+        }
+
+        /// <summary>Halfronde zandzakkenmuur, 1,5 m hoog (gehurkt gedekt, staand eroverheen kijken); de bolle kant wijst naar +Z.</summary>
+        public static void SandbagArc(MapKit k, Matrix4x4 t)
+        {
+            k.Model(t, "bags_arc");
+            const float arc = 1.9f, r = 3.4f / arc;
+            for (int i = 0; i < 6; i++)
+            {
+                float a = arc * ((i + 0.5f) / 6f - 0.5f);
+                bool end = i == 0 || i == 5;
+                float h = end ? 1.2f : 1.48f;
+                k.Collide(At(t, V(r * Mathf.Sin(a), h / 2f, r * Mathf.Cos(a) - r)) * MapKit.Rot(Vector3.up, a), V(0.62f, h, 0.36f));
+            }
+        }
+
+        /// <summary>Hoge betonnen keerwanden naast elkaar langs X, elk 1,2 m breed en 2,4 m hoog.</summary>
+        public static void TWall(MapKit k, Matrix4x4 t, int count = 2)
+        {
+            for (int i = 0; i < count; i++) k.Model(At(t, V((i - (count - 1) / 2f) * 1.2f, 0, 0)), "twall");
+            float w = count * 1.2f;
+            k.Collide(At(t, V(0, 1.2f, 0)), V(w, 2.4f, 0.22f));
+            k.Collide(At(t, V(0, 0.1f, 0)), V(w, 0.2f, 0.86f));
+        }
+
+        /// <summary>Betonnen rioolbuis langs X, 2,4 m lang en 1,6 m hoog. Liggend kun je erdoorheen, vanaf schaal 1,25 ook gehurkt.</summary>
+        public static void Pipe(MapKit k, Matrix4x4 t, float s = 1f)
+        {
+            k.Model(t, "pipe", 1, null, null, s);
+            for (int i = 0; i < 12; i++)
+                k.Collide(At(t, V(0, 0.8f * s, 0)) * MapKit.Rot(Vector3.right, i * Mathf.PI / 6f) * MapKit.Move(V(0, 0.735f * s, 0)), V(2.4f, 0.13f, 0.42f) * s);
+        }
+
+        /// <summary>Houten kabelhaspel op zijn kant, 1,5 m hoog, as langs Z.</summary>
+        public static void CableReel(MapKit k, Matrix4x4 t)
+        {
+            k.Model(t, "reel");
+            for (int i = 0; i < 3; i++)   // drie gedraaide blokken benaderen de ronding
+                k.Collide(At(t, V(0, 0.75f, 0)) * MapKit.Rot(Vector3.forward, i * Mathf.PI / 6f), V(1.3f, 0.74f, 0.9f));
+            k.Collide(At(t, V(0, 0.75f, 0)), V(0.7f, 1.46f, 0.9f));
+        }
+
+        public static void Drum(MapKit k, Matrix4x4 t, bool red = false)
+        {
+            k.Model(t, red ? "drum_b" : "drum_a");
+            k.CollideCyl(At(t, V(0, 0.44f, 0)), 0.3f, 0.88f);
+        }
+
+        /// <summary>Volle bouwzak, ongeveer 0,95 x 0,95 x 1,05 m.</summary>
+        public static void BigBag(MapKit k, Matrix4x4 t)
+        {
+            k.Model(t, "bigbag");
+            k.Collide(At(t, V(0, 0.52f, 0)), V(0.92f, 1.04f, 0.92f));
+        }
+
+        /// <summary>Oude bakstenen muur langs X, 6 m lang en 2,4 m hoog, met kijkgat en afgebrokkelde uiteinden.</summary>
+        public static void RuinWall(MapKit k, Matrix4x4 t)
+        {
+            k.Model(t, "ruinwall");
+            k.Collide(At(t, V(0, 0.42f, 0)), V(6f, 0.84f, 0.36f));
+            k.Collide(At(t, V(-1.85f, 1.61f, 0)), V(1.7f, 1.54f, 0.36f));      // links van het kijkgat
+            k.Collide(At(t, V(-0.5f, 0.98f, 0)), V(1.0f, 0.28f, 0.36f));       // onder het kijkgat (tot 1,12 m)
+            k.Collide(At(t, V(-0.5f, 2.1f, 0)), V(1.0f, 0.56f, 0.36f));        // erboven (vanaf 1,82 m)
+            k.Collide(At(t, V(0.5f, 1.61f, 0)), V(1.0f, 1.54f, 0.36f));
+            k.Collide(At(t, V(1.55f, 1.35f, 0)), V(1.1f, 1.02f, 0.36f));
+        }
+
         public static void Pallet(MapKit k, Matrix4x4 t)
         {
             for (int i = 0; i < 7; i++) k.Box(t, V(0, 0.133f, -0.36f + i * 0.12f), V(1.2f, 0.022f, 0.095f), "wood", 1, 0.004f);

@@ -9,7 +9,7 @@ from mathutils import Vector,Matrix
 from scipy.interpolate import PchipInterpolator as PC
 OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True)
 V=Vector; pi=math.pi
-TILE=dict(wood=1.0,wood_dark=1.0,bark=.6,leather=.5,metal=1.0,granite=1.0)
+TILE=dict(brick=1.4,concrete=3.0,wood=1.0,wood_dark=1.0,bark=.6,leather=.5,metal=1.0,granite=1.0)
 class M:
     def __init__(s,name): s.name=name; s.parts=[]   # (mat, verts, faces, uvs|None, smoothangle, normals|None)
     def add(s,mat,bm,ang=40,uv=None):
@@ -391,6 +391,114 @@ def plant():
             f0,f1=k/(len(P)-1),(k+1)/(len(P)-1); n=((P[k+1]-P[k]).cross(s)).normalized(); n=n if n.y>0 else -n; n=(n+V((0,.4,0))).normalized()
             o.append(([P[k]-s*w,P[k]+s*w,P[k+1]+s*w,P[k+1]-s*w],[(0,f0),(1,f0),(1,f1),(0,f1)],[n]*4))
     m.cards('plantcard',o); return m
+# ---------------------------------------------------------------- dekking (Testarena)
+def bag(m,c,size,yaw,r,mat='sandbag'):
+    """gevulde zandzak: platgedrukt kussen met slappe hoeken"""
+    bm=bmesh.new(); bmesh.ops.create_cube(bm,size=2); bmesh.ops.subdivide_edges(bm,edges=bm.edges[:],cuts=2,use_grid_fill=True)
+    a,b,d=(q/2 for q in size); ph=r.uniform(0,6)
+    for v in bm.verts:
+        x,y,z=v.co; e=(abs(x)**4+abs(y)**2.6+abs(z)**4)**.25 or 1; k=1/e if max(abs(x),abs(y),abs(z))>.99 else 1
+        x,y,z=x*k,y*k,z*k; w=1+.05*math.sin(x*3+ph)*math.cos(z*3-ph); v.co=V((x*a*w,y*b*(1-.16*x*x)-.012*x*x,z*d*w))
+    bm.transform(RY(yaw).to_4x4()); bm.transform(Matrix.Translation(c)); m.add(mat,bm,75)
+def bagwall(name,rows,L=2.4,arc=0,seed=1):
+    """muur van zandzakken; arc = hoek in radialen (0 = recht). Uiteinden lopen trapsgewijs af."""
+    r=random.Random(seed); m=M(name); bw=.5; R=L/arc if arc else 0
+    for j in range(rows):
+        inset=max(0,j-(rows-3))*.16; LL=L-2*inset; n=max(1,round(LL/bw-(.5 if j%2 else 0))); w=LL/n
+        for i in range(n):
+            u=-LL/2+w*(i+.5)
+            if arc: a=u/R; p=(R*math.sin(a),0,R*math.cos(a)-R); yaw=a
+            else: p=(u,0,0); yaw=0
+            bag(m,(p[0]+r.uniform(-.01,.01),.078+j*.143,p[2]+r.uniform(-.018,.018)),(w*1.07,.178,.40-.008*j),yaw+r.uniform(-.05,.05),r)
+    return m
+def twall():
+    """betonnen keerwand, 1,2 m breed en 2,4 m hoog, met afgeronde voet"""
+    m=M('twall'); half=[(.46,0),(.46,.12),(.43,.17),(.30,.22),(.19,.30),(.135,.42),(.115,.6),(.107,1.0),(.10,1.4),(.092,1.8),(.085,2.2),(.08,2.34),(.055,2.39),(0,2.4)]
+    prof=half+[(-z,y) for z,y in half[-2::-1]]; xs=[-.596,-.58,-.2,.2,.58,.596]; bm=bmesh.new()
+    rows=[[bm.verts.new((x,y-(0 if 0<i<5 else .012)*(y>.05),z*(1 if 0<i<5 else .93))) for z,y in prof] for i,x in enumerate(xs)]
+    for a,b in zip(rows,rows[1:]):
+        for i in range(len(prof)-1): bm.faces.new([a[i],b[i],b[i+1],a[i+1]])
+    for q in(rows[0],rows[-1]):
+        N=len(q)
+        for i in range(N//2): f=[q[i],q[i+1],q[N-2-i],q[N-1-i]]; f=list(dict.fromkeys(f)); bm.faces.new(f)
+    m.add('concrete',bm,35)
+    for x in(-.34,.34): m.tube('metal',smooth([(x-.05,2.36,0),(x-.045,2.45,0),(x,2.48,0),(x+.045,2.45,0),(x+.05,2.36,0)],3),.011,6)
+    return m
+def pipe():
+    """betonnen rioolbuis, langs x, binnen 1,3 m"""
+    m=M('pipe'); ro,ri=.8,.66; n=28; P=[(-1.2,ri+.01),(-1.2,ro-.02),(-1.18,ro),(-.6,ro),(0,ro),(.6,ro),(.88,ro),(.92,ro+.07),(1.18,ro+.07),(1.2,ro+.05),(1.2,ri+.06),(1.1,ri+.05),(1.08,ri),(.4,ri),(-.4,ri),(-1.18,ri)]
+    bm=bmesh.new(); g=[[bm.verts.new((x,.8+q*math.cos(2*pi*i/n),q*math.sin(2*pi*i/n))) for x,q in P] for i in range(n)]
+    for i in range(n):
+        a,b=g[i],g[(i+1)%n]
+        for k in range(len(P)): bm.faces.new([a[k],a[(k+1)%len(P)],b[(k+1)%len(P)],b[k]])
+    m.add('concrete',bm,40)
+    for s in(-1,1):
+        for x in(-.8,.6): m.box('wood_dark',(x,.07,s*.42),(.12,.14,.34),.012,rot=RX(s*-.35))
+    return m
+def reel():
+    """houten kabelhaspel, as langs z, 1,5 m hoog"""
+    m=M('reel'); RXh=RX(pi/2); r=random.Random(4)
+    for s in(-1,1):
+        z=s*.40; m.lathe('wood',[(0,-.03),(.735,-.03),(.75,-.02),(.75,.02),(.735,.03),(0,.03)],(0,.75,z),34,RXh)
+        for k in range(-5,6):   # planken op de zijkant
+            y=k*.135; w=2*math.sqrt(max(0,.70**2-(abs(y)+.05)**2))
+            if w>.2: m.box('wood',(0,.75+y,z+s*.034),(w,.122,.018),.005)
+        m.lathe('metal',[(0,0),(.11,0),(.11,.012),(0,.012)],(0,.75,z+s*.045),16,RXh if s>0 else RX(-pi/2)); 
+        for a in range(6): m.lathe('metal',[(.022,0),(.02,.02),(0,.024)],(.42*math.cos(a*pi/3+.3),.75+.42*math.sin(a*pi/3+.3),z+s*.043),7,RXh if s>0 else RX(-pi/2))
+    pr=[(.0,-.36)]
+    for i in range(9): q=-.36+i*.08; pr+=[(.46,q+.004),(.485,q+.04),(.46,q+.076)]
+    m.lathe('black',pr+[(0,.36)],(0,.75,0),26,RXh); 
+    for s in(-1,1): m.box('wood_dark',(s*.42,.05,.0),(.16,.1,.95),.012,rot=RZ(s*.25))
+    return m
+def drum(name,mat):
+    m=M(name); m.lathe(mat,[(0,.02),(.27,.02),(.285,0),(.295,.012),(.288,.03),(.288,.27),(.299,.285),(.299,.30),(.288,.315),(.288,.57),(.299,.585),(.299,.60),(.288,.615),(.288,.85),(.296,.868),(.286,.882),(.274,.875),(.27,.855),(0,.855)],n=28,ang=45)
+    m.lathe('metal',[(.035,.855),(.035,.872),(0,.874)],(.17,0,.06),9); m.lathe('metal',[(.02,.855),(.02,.868),(0,.87)],(-.19,0,-.05),8); return m
+def bigbag():
+    """volle bouwzak met vier lussen"""
+    r=random.Random(9); m=M('bigbag'); bm=bmesh.new(); bmesh.ops.create_cube(bm,size=2); bmesh.ops.subdivide_edges(bm,edges=bm.edges[:],cuts=6,use_grid_fill=True)
+    for v in bm.verts:
+        x,y,z=v.co; e=(abs(x)**5+abs(z)**5)**.2; k=max(abs(x),abs(z))/e if e>0 else 1; x*=k;z*=k; bul=1+.10*(1-y*y)-.03*(y>.9)
+        wr=.018*math.sin(y*9+x*4)*math.sin(x*7+z*6+2); top=.06*(1-x*x)*(1-z*z)*(y>.9)+.02*math.sin(x*5)*math.cos(z*6)*(y>.9)
+        v.co=V((x*.44*bul+wr*(abs(x)>.7)*(1 if x>0 else -1),.52+y*.51+top,z*.44*bul+wr*(abs(z)>.7)*(1 if z>0 else -1)))
+    m.add('bigbag',bm,70)
+    for sx in(-1,1):
+        for sz in(-1,1):
+            p=[(sx*.43,.70,sz*.30),(sx*.42,.98,sz*.36),(sx*.36,1.17+r.uniform(-.03,.03),sz*.40),(sx*.30,1.0,sz*.42),(sx*.30,.70,sz*.435)]; P=smooth(p,3); m.tube('sandbag',P,.017,5)
+    return m
+def brickwall():
+    """oude bakstenen muur, langs x, 6 m, met kijkgat en afgebrokkelde kanten. Raster van halve stenen."""
+    r=random.Random(21); m=M('ruinwall'); cw,ch=.2,.14; nx,ny=30,17; T=.18
+    top=[]
+    for i in range(nx):
+        x=(i+.5)*cw-3; d=3-abs(x); h=17 if d>1.0 else 6+int(d*10.5)
+        if x>1.0: h=min(h,14)
+        top.append(max(5,min(17,h-r.choice([0,0,0,1]))))
+    def solid(i,j):
+        if not(0<=i<nx and 0<=j<top[i]): return False
+        return not(10<=i<=14 and 8<=j<=12)      # kijkgat op ooghoogte
+    bm=bmesh.new(); vs={}
+    def vt(i,j,k,s=0):
+        q=(i,j,k)
+        if q not in vs: e=.012; vs[q]=bm.verts.new((i*cw-3+math.sin(i*7.1+j*3.3)*.006,j*ch+(math.sin(i*5+j)*.006 if j else 0),k*T+math.sin(i*2.3+j*4.1)*.004))
+        return vs[q]
+    for i in range(nx):
+        for j in range(ny):
+            if not solid(i,j): continue
+            for s in(-1,1): bm.faces.new([vt(i,j,s),vt(i+1,j,s),vt(i+1,j+1,s),vt(i,j+1,s)][::s])
+            for di,dj,a,b in((-1,0,(i,j),(i,j+1)),(1,0,(i+1,j),(i+1,j+1)),(0,1,(i,j+1),(i+1,j+1))):
+                if not solid(i+di,j+dj):
+                    for z0,z1 in((-1,0),(0,1)): bm.faces.new([vt(*a,z0),vt(*b,z0),vt(*b,z1),vt(*a,z1)])
+            if j>0 and not solid(i,j-1):
+                for z0,z1 in((-1,0),(0,1)): bm.faces.new([vt(i,j,z0),vt(i+1,j,z0),vt(i+1,j,z1),vt(i,j,z1)])
+    m.add('brick',bm,35)
+    m.box('concrete',(-.5,8*ch-.02,0),(1.16,.07,.46),.015); m.box('concrete',(-.5,13*ch+.05,0),(1.4,.12,.40),.015)   # raamdorpel en latei
+    m.box('concrete',(-.62,17*ch+.02,0),(2.5,.09,.46),.02)
+    for k in range(16):   # losse stenen bij de uiteinden
+        s=r.choice((-1,1)); m.box('brick',(s*r.uniform(2.3,3.25),.034+.0*k,r.choice((-1,1))*r.uniform(.26,.7)),(.2,.066,.1),.008,1,rot=RY(r.uniform(0,3)))
+    return m
+bagwall('bags_low',7,2.4,0,1).save(); bagwall('bags_arc',10,3.4,1.9,2).save(); bagwall('bags_high',14,2.4,0,3).save()
+for f in(twall,pipe,reel,bigbag,brickwall): f().save()
+drum('drum_a','container_blue').save(); drum('drum_b','container_red').save()
 for f in(chair,office,stool,pc,pctower,toilet,sink,extinguisher,pendant,keg,lamppost,bench,handle,wallbits,plant): f().save()
 for w in(8,12): radiator(w/10,'radiator%d'%w).save()
 for n,mt in(('bottle_g','bottle_green'),('bottle_b','bottle_brown'),('bottle_c','bottle_clear')): bottle(n,mt).save()

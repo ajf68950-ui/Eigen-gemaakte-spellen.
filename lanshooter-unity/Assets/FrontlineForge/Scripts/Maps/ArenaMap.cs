@@ -8,7 +8,7 @@ namespace FF
     {
         public override string Id => "arena";
         public override string DisplayName => "Testarena";
-        public override string Description => "Ommuurd opslagterrein met containers, kratten en betonblokken. Klein en snel.";
+        public override string Description => "Ommuurd opslagterrein met containers, zandzakken, betonwanden en rioolbuizen. Klein en snel.";
 
         protected override void BuildInto(MapKit k, Transform root, bool visuals)
         {
@@ -37,17 +37,42 @@ namespace FF
                     k.Box(I, new Vector3(i * 6f, 1.5f, s * 29.9f), new Vector3(0.5f, 3f, 0.25f), "brick", 0);
                 }
             }
-            // Dekking, gespiegeld zodat het eerlijk is
-            var rnd = new System.Random(3);
-            for (int i = 0; i < 10; i++)
+            // Dekking: laag (1 tot 1,5 m, voor hurken en liggen) en hoog (2 tot 2,4 m, voor staan) door elkaar, met hoeken
+            // om omheen te kijken. Puntgespiegeld zodat het eerlijk is; het rooster van 10 m voor de bots blijft vrij.
+            foreach (var s in new[] { -1, 1 })
             {
-                float x = (float)rnd.NextDouble() * 40f - 20f, z = (float)rnd.NextDouble() * 18f + 2f;
-                foreach (var s in new[] { -1, 1 })
-                    Props.Crate(k, MapKit.TRS(new Vector3(x * s, 0, z * s), (float)rnd.NextDouble() * 90f), new Vector3(1.2f, 1.2f, 1.2f));
+                float r = s > 0 ? 0f : 180f;
+                Matrix4x4 At(float x, float z, float yaw = 0f) => MapKit.TRS(new Vector3(x * s, 0, z * s), yaw + r);
+                // Midden: open plek tussen hoge betonwanden en halfronde zandzakken
+                Props.TWall(k, At(3.4f, 0f, 90));
+                Props.SandbagArc(k, At(0f, 3.4f));
+                Props.RuinWall(k, At(12f, 0f, 90));
+                // Rond het middenveld
+                Props.Sandbags(k, At(-9.3f, 5.3f, -6), true);
+                Props.CableReel(k, At(6.4f, 7.2f, 25));
+                Props.Drum(k, At(7.7f, 7.7f)); Props.Drum(k, At(7.3f, 8.3f), true); Props.Drum(k, At(8.0f, 8.35f));
+                Props.BigBag(k, At(-2.6f, 11.2f, 10)); Props.BigBag(k, At(-3.65f, 11.35f, -7));
+                Props.BigBag(k, At(-3.1f, 11.25f, 32) * MapKit.Move(new Vector3(0, 1.04f, 0)));
+                // Gestapelde rioolbuizen
+                var pipes = At(-14.5f, 12.8f, 28);
+                Props.Pipe(k, pipes);
+                Props.Pipe(k, pipes * MapKit.Move(new Vector3(0, 0, 1.7f)));
+                Props.Pipe(k, pipes * MapKit.Move(new Vector3(0.1f, 1.38f, 0.85f)));
+                Props.Pipe(k, At(-13.8f, 7.2f, 62), 1.25f);
+                // Achterveld en flanken
+                Props.TWall(k, At(-4.6f, 18.6f, 0), 3);
+                Props.Sandbags(k, At(-7.8f, 18.4f, 12));
+                Props.SandbagArc(k, At(12.6f, 16.6f, 180));
+                Props.Sandbags(k, At(14.6f, 15.6f, -35), true);
+                Props.TWall(k, At(22.6f, 15.6f, 90));
+                Props.CableReel(k, At(-21.6f, 15.8f, 70));
+                Props.BigBag(k, At(17.2f, 21.6f, 12)); Props.BigBag(k, At(16.2f, 21.9f, -14));
+                Props.Sandbags(k, At(-20.2f, 5.4f, 84), true);
+                Props.Drum(k, At(-20.9f, 7.1f)); Props.Drum(k, At(-20.3f, 7.35f), true);
+                Props.Crate(k, At(17.6f, 3.2f, 12), new Vector3(1.2f, 1.2f, 1.2f));
+                Props.Crate(k, At(17.5f, 3.2f, 31) * MapKit.Move(new Vector3(0, 1.2f, 0)), new Vector3(0.8f, 0.8f, 0.8f));
+                Props.Crate(k, At(18.5f, 2.6f, -20), new Vector3(0.8f, 0.8f, 0.8f));
             }
-            k.Box(I, new Vector3(0, 0.6f, 0), new Vector3(8, 1.2f, 0.4f), "plaster_warm", 0, 0, true);
-            k.Box(I, new Vector3(-12, 1f, 0), new Vector3(0.4f, 2f, 6f), "brick", 0, 0, true);
-            k.Box(I, new Vector3(12, 1f, 0), new Vector3(0.4f, 2f, 6f), "brick", 0, 0, true);
 
             // Aankleding, ook gespiegeld. Naast de looproutes van de bots (rooster van 10 m).
             foreach (var s in new[] { -1, 1 })
