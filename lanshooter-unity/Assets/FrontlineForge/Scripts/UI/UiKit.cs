@@ -130,7 +130,8 @@ namespace FF
             go.transform.SetParent(parent, false);
             var rt = (RectTransform)go.transform;
             HList(rt, spacing);
-            go.AddComponent<LayoutElement>().preferredHeight = height;
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredHeight = height; le.flexibleHeight = 0;   // niet uitrekken over de rest van het venster
             return rt;
         }
 

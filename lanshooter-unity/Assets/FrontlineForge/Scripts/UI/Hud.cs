@@ -164,13 +164,23 @@ namespace FF
         public void KillFeed(string killer, int kTeam, string victim, int vTeam, string weapon, bool head, bool suicide)
         {
             string kc = ColorUtility.ToHtmlStringRGB(UiKit.TeamColor(kTeam)), vc = ColorUtility.ToHtmlStringRGB(UiKit.TeamColor(vTeam));
-            string w = Weapons.Get(weapon).Name;
+            string w = Weapons.Get(weapon).Name, hs = head ? " · HEADSHOT" : "";
+            if (Modes.Arena)
+            {
+                // Geen teams: alles wit, alleen jezelf valt op. Kort, zodat de regel altijd past.
+                string me = _g.NameOf(_g.MyId);
+                kc = killer == me ? ColorUtility.ToHtmlStringRGB(UiKit.Accent) : "FFFFFF";
+                vc = victim == me ? "FF7A66" : "FFFFFF";
+                w = ArenaHud.Short(weapon);
+                hs = head ? " · HS" : "";
+            }
             string text = suicide ? $"<color=#{vc}>{victim}</color>  kwam om"
-                : $"<color=#{kc}>{killer}</color>  [{w}{(head ? " · HEADSHOT" : "")}]  <color=#{vc}>{victim}</color>";
+                : $"<color=#{kc}>{killer}</color>  [{w}{hs}]  <color=#{vc}>{victim}</color>";
             var row = UiKit.Rect(_killfeed, "kill", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            UiKit.Panel(row, new Color(0, 0, 0, 0.45f));
+            UiKit.Panel(row, new Color(0, 0, 0, 0.62f));
             row.gameObject.AddComponent<LayoutElement>().preferredHeight = 34;
             var t = UiKit.Label(row, text, 20, TextAnchor.MiddleRight);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;   // nooit afbreken naar een tweede regel
             t.supportRichText = true;
             var tr = (RectTransform)t.transform; tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = new Vector2(10, 0); tr.offsetMax = new Vector2(-10, 0);
             _feedItems.Add((row.gameObject, Time.time + 6f));
@@ -275,7 +285,7 @@ namespace FF
                          (left > 0 ? $"<size=26>Terug over {Mathf.CeilToInt(left)} s</size>" : "<size=26>Wachten op spawn...</size>");
             }
             _center.text = center;
-            _spec.text = !alive && _welcomedVisible ? _g.SpectatorLabel() + "   ·   klik/RB = volgende, spatie/A = vrije camera, B = team kiezen, M = kaart" : "";
+            _spec.text = !alive && _welcomedVisible ? _g.SpectatorLabel() + "   ·   klik/RB = volgende, spatie/A = vrije camera, B = " + (arena ? "meedoen" : "team kiezen") + ", M = kaart" : "";
 
             // Scorebord
             bool board = (GameInput.ScoreboardHeld || _g.RoundOver) && _open == Menu.None;
