@@ -38,6 +38,11 @@ namespace FF
             get => PlayerPrefs.GetString("ff.map", MapRegistry.DefaultMap);
             set => PlayerPrefs.SetString("ff.map", value);
         }
+        public static string LastMode
+        {
+            get { var m = PlayerPrefs.GetString("ff.mode", Modes.Team); return Modes.IsValid(m) ? m : Modes.Team; }
+            set => PlayerPrefs.SetString("ff.mode", value);
+        }
         public static int SoloBots
         {
             get => PlayerPrefs.GetInt("ff.bots", 5);

@@ -290,6 +290,25 @@ namespace FF
                 drt.anchoredPosition = ToMap(av.transform.position, ppm);
                 drt.localRotation = Quaternion.Euler(0, 0, -av.Yaw);
             }
+            // Overdrive: powerups, megahart en zwaar pantser die nu klaarliggen
+            if (Modes.Arena && _g.World3D != null)
+                foreach (var it in _g.World3D.Items.Values)
+                {
+                    if (!it.Active || !Items.IsMajor(it.Kind)) continue;
+                    if (used >= _miniDots.Count)
+                    {
+                        var rt = UiKit.Rect(_miniMap, "stip", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+                        rt.sizeDelta = new Vector2(16, 16);
+                        var img = UiKit.Panel(rt, Color.white);
+                        img.raycastTarget = false;
+                        _miniDots.Add(img);
+                    }
+                    var dot = _miniDots[used++];
+                    dot.gameObject.SetActive(true);
+                    dot.sprite = DotSprite();
+                    dot.color = Items.Get(it.Kind).Color;
+                    ((RectTransform)dot.transform).anchoredPosition = ToMap(it.Pos, ppm);
+                }
             for (int i = used; i < _miniDots.Count; i++) _miniDots[i].gameObject.SetActive(false);
         }
 
@@ -426,7 +445,7 @@ namespace FF
             {
                 if (a == null || !a.Alive) continue;
                 if (a.Id == _g.MyId) continue;
-                if (_g.MyTeam >= 0 && a.Team != _g.MyTeam) continue;
+                if (_g.MyTeam >= 0 && (Modes.Arena || a.Team != _g.MyTeam)) continue;
                 yield return a;
             }
         }

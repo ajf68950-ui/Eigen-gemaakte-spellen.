@@ -37,7 +37,7 @@ namespace FF
             UiKit.Stepper(box, "Minimap-grootte", () => MapView.SizeNames[Settings.MinimapSize], d => Settings.MinimapSize += d);
             UiKit.Stepper(box, "Minimap draait mee", () => Settings.MinimapRotate ? "Aan" : "Uit (noord boven)", d => Settings.MinimapRotate = !Settings.MinimapRotate);
             UiKit.Stepper(box, "FPS tonen (F3)", () => Settings.ShowFps ? "Aan" : "Uit", d => Settings.ShowFps = !Settings.ShowFps);
-            UiKit.Label(box, "Besturing: WASD, muis, Shift sprint, Ctrl hurken, R herladen, V camera, Tab scores, M kaart, B team/wapen.\nController: sticks, RT schieten, LT richten, A springen, B hurken, X herladen, Y camera, d-pad omlaag kaart.", 20, TextAnchor.UpperLeft, UiKit.Muted).GetComponent<LayoutElement>().preferredHeight = 60;
+            UiKit.Label(box, "Besturing: WASD, muis, Shift sprint, spatie springen, Ctrl hurken, Z liggen, Q/E leunen, R herladen, V camera, Tab scores, M kaart, B team/wapen.\nController: sticks, RT schieten, LT richten, A springen, B tikken hurken, B vasthouden liggen, LB/RB leunen, X herladen, Y camera, d-pad omlaag kaart.", 20, TextAnchor.UpperLeft, UiKit.Muted).GetComponent<LayoutElement>().preferredHeight = 90;
             var back = UiKit.Button(box, "Opslaan en terug", () => { Settings.Save(); onClose?.Invoke(); });
             UiKit.Select(back);
             return box;
