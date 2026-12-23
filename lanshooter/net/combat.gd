@@ -34,7 +34,7 @@ var loadout := {}                  # peer -> wapen-id
 
 # --- alleen server
 var _sv := {}                      # peer -> {"mag","reserve","next_fire","reload_end","respawn_at"}
-var _history := {}                 # peer -> Array van [tijd, positie]
+var _history := {}                 # peer -> Array van [tijd, positie, yaw, low, lean]
 
 # --- alleen client
 var my_weapon := ""
@@ -173,7 +173,8 @@ func _server_tick() -> void:
 	var t := now()
 	for id in game.players:
 		var h: Array = _history.get(id, [])
-		h.append([t, game.players[id].global_position])
+		var hp = game.players[id]
+		h.append([t, hp.global_position, hp.yaw, hp.low, hp.lean])
 		while h.size() > 2 and t - float(h[0][0]) > HISTORY_TIME:
 			h.pop_front()
 		_history[id] = h
@@ -212,6 +213,7 @@ func fire(yaw: float, pitch: float, aim: bool) -> void:
 	var spread_deg: float = d.spread[1] if aim else d.spread[0]
 	var basis := Basis.from_euler(Vector3(p.pitch, p.yaw, 0.0))
 	var dir := -basis.z
+	spread_deg *= [1.0, 0.7, 0.5][p.stance]
 	if spread_deg > 0.0:
 		var a := deg_to_rad(spread_deg) * sqrt(randf())
 		var r := randf() * TAU
@@ -238,8 +240,8 @@ func fire(yaw: float, pitch: float, aim: bool) -> void:
 	for oid in game.players:
 		if oid == id:
 			continue
-		var base := _pos_at(oid, t - back)
-		var res := _ray_vs_capsule(from, end, base)
+		var o := _pose_at(oid, t - back)
+		var res := BodyPose.hit(from, end, o[1], o[2], o[3], o[4])
 		if res.is_empty():
 			continue
 		var dd := from.distance_to(res[0])
@@ -247,7 +249,7 @@ func fire(yaw: float, pitch: float, aim: bool) -> void:
 			best_d = dd
 			best_id = oid
 			best_point = res[0]
-			best_head = res[0].y - base.y >= Weapons.HEAD_HEIGHT
+			best_head = res[1]
 
 	for peer in game.ready_peers:
 		if peer != id:
@@ -378,7 +380,24 @@ func _pos_at(id: int, t: float) -> Vector3:
 	return h[-1][1]
 
 
-## Kogelbaan tegen de capsule van een speler (zelfde maat als NetPlayer:
+## Plek en houding op dat moment: [tijd, positie, yaw, low, lean].
+func _pose_at(id: int, t: float) -> Array:
+	var h: Array = _history.get(id, [])
+	if h.is_empty():
+		var p = game.players[id]
+		return [t, p.global_position, p.yaw, p.low, p.lean]
+	if t <= float(h[0][0]):
+		return h[0]
+	for i in range(h.size() - 2, -1, -1):
+		if float(h[i][0]) <= t:
+			var a: Array = h[i]
+			var b: Array = h[i + 1]
+			var w := clampf((t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001), 0.0, 1.0)
+			return [t, (a[1] as Vector3).lerp(b[1], w), lerp_angle(a[2], b[2], w), lerpf(a[3], b[3], w), lerpf(a[4], b[4], w)]
+	return h[-1]
+
+
+## Alleen Overdrive (daar staat iedereen rechtop). Kogelbaan tegen de capsule van een speler (zelfde maat als NetPlayer:
 ## straal 0.35, hoogte 1.8, voeten op base). Geeft [punt] of [].
 func _ray_vs_capsule(from: Vector3, to: Vector3, base: Vector3) -> Array:
 	const R := 0.35
@@ -564,6 +583,8 @@ func _shoot(d: Dictionary) -> void:
 	_play_sound(my_weapon, from)
 	# terugslag: camera iets omhoog
 	var kick: float = d.kick * (0.5 if aiming else 1.0)
+	if game.local_player.stance == BodyPose.PRONE:
+		kick *= 0.6   # het wapen steunt op de grond
 	game._pitch = clampf(game._pitch + kick, -1.5, 1.5)
 	game._yaw += randf_range(-kick, kick) * 0.4
 	if _hud:
@@ -615,7 +636,7 @@ func _bot_aim(delta: float) -> bool:
 	if best == null:
 		return false
 	var eye: Vector3 = me.head.global_position
-	var target: Vector3 = best.global_position + Vector3(0, 1.2, 0)
+	var target: Vector3 = best.head.global_position - Vector3(0, 0.15, 0)
 	var q := PhysicsRayQueryParameters3D.create(eye, target)
 	q.exclude = [me.get_rid(), best.get_rid()]
 	if me.get_world_3d().direct_space_state.intersect_ray(q):

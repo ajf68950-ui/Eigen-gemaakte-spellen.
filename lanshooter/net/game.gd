@@ -40,6 +40,8 @@ var local_player: NetPlayer
 var camera: Camera3D
 var my_team := SPECTATOR
 var _input_seq := 0
+var stance: Node          # net/stance.gd: hurken, liggen en leunen
+var _models := {}   # peer_id -> CharacterModel, hergebruikt bij respawn (bouwen kost tijd)
 var _yaw := 0.0
 var _pitch := 0.0
 var _bot_t := 0.0
@@ -54,6 +56,9 @@ func _ready() -> void:
 	var combat: Node = preload("res://net/combat.gd").new()
 	combat.name = "Combat"
 	add_child(combat)
+	stance = preload("res://net/stance.gd").new()
+	stance.name = "Stance"
+	add_child(stance)
 	# Spelmodus Overdrive (net/overdrive.gd); doet niets in de teammodus.
 	overdrive = preload("res://net/overdrive.gd").new()
 	overdrive.name = "Overdrive"
@@ -90,7 +95,7 @@ func _process(delta: float) -> void:
 	for id in players:
 		var p = players[id]
 		if p != local_player:
-			p.interpolate(now)
+			p.interpolate(now, delta)
 	if local_player == null and camera and not $Combat.is_menu_open():
 		_spectator_fly(delta)
 	_update_hud()
@@ -114,6 +119,7 @@ func client_ready(pname: String, _spectator: bool) -> void:
 	set_map.rpc_id(id, map_id)   # eerst de map, daarna pas spelers
 	set_team_names.rpc_id(id, team_names)
 	overdrive.greet(id)
+	stance.greet(id)
 
 	# Nieuwe peer krijgt eerst iedereen die er al is.
 	for other in infos:
@@ -172,6 +178,7 @@ func _on_peer_disconnected(id: int) -> void:
 	print("[server] %s (peer %d) is weg" % [infos[id].name, id])
 	infos.erase(id)
 	ready_peers.erase(id)
+	stance.forget(id)
 	_remove_player(id)
 	for peer in ready_peers:
 		despawn_remote.rpc_id(peer, id)
@@ -244,14 +251,14 @@ func spawn_remote(id: int, pname: String, team: int, pos: Vector3) -> void:
 	if mine:
 		local_player = p
 		p.is_local = true
-		var body: Node3D = p.get_node_or_null("Body")
-		if body:
-			body.visible = false   # eerste persoon: eigen lijf niet zien
+		stance.input.reset()
 		camera.reparent(p.head, false)
 		camera.transform = Transform3D.IDENTITY
 		_yaw = _spawn_yaw_near(pos, team)
 		_pitch = 0.0
 	else:
+		if _visuals:
+			p.wear(_model_for(id))
 		p.push_snapshot(Time.get_ticks_msec() / 1000.0, pos, 0.0)
 
 
@@ -270,6 +277,9 @@ func set_team_names(names: Array) -> void:
 func despawn_remote(id: int) -> void:
 	infos.erase(id)
 	_remove_player(id)
+	if _models.has(id):
+		_models[id].queue_free()
+		_models.erase(id)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
@@ -291,7 +301,7 @@ func receive_snapshot(_server_tick: int, states: Array) -> void:
 			elif err.length() > 0.05:
 				p.global_position += err * 0.1
 		else:
-			p.push_snapshot(now, s[1], s[2])
+			p.push_snapshot(now, s[1], s[2], s[3])
 
 
 func _client_tick(delta: float) -> void:
@@ -307,6 +317,8 @@ func _client_tick(delta: float) -> void:
 		move = Vector2(0.0, -1.0)
 		_yaw = wrapf(_bot_t * 0.8, -PI, PI)   # loopt rondjes
 		jump = int(_bot_t) % 5 == 0
+		if Network.bot_stances:
+			move = Vector2.ZERO if fmod(_bot_t, 3.0) < 1.5 else move
 		_log_timer += delta
 		if _log_timer >= 2.0:
 			_log_timer = 0.0
@@ -320,6 +332,8 @@ func _client_tick(delta: float) -> void:
 		else:
 			_pad_look(delta)
 	_input_seq += 1
+	jump = stance.client_step(local_player, delta, jump, not Network.bot_mode and $Combat.is_menu_open())
+	_limit_prone_look()
 	local_player.in_move = move
 	local_player.in_jump = jump
 	local_player.yaw = _yaw
@@ -331,7 +345,33 @@ func _client_tick(delta: float) -> void:
 	if overdrive.on:
 		overdrive.remember(_input_seq, local_player.global_position)
 	local_player.head.rotation.x = _pitch
+	camera.rotation.z = -deg_to_rad(BodyPose.LEAN_ROLL) * BodyPose.lean_now(local_player.low, local_player.lean)
 	submit_input.rpc_id(1, _input_seq, move, _yaw, _pitch, jump)
+
+
+## Liggend kijk je minder ver omhoog en omlaag, en draai je niet met je benen
+## door een muur.
+func _limit_prone_look() -> void:
+	var p := local_player
+	var lying := clampf(p.low - 1.0, 0.0, 1.0)
+	_pitch = clampf(_pitch, lerpf(-1.5, -0.52, lying), lerpf(1.5, 0.78, lying))
+	if p.stance == BodyPose.PRONE:
+		var room: float = p.room_behind(_yaw)
+		if room < BodyPose.PRONE_BEHIND - 0.15 and room < p.room_behind(p.yaw):
+			_yaw = p.yaw
+
+
+## Soldaat voor een andere speler, met een armband in de teamkleur.
+func _model_for(id: int) -> CharacterModel:
+	var m: CharacterModel = _models.get(id)
+	if m == null:
+		m = CharacterModel.new()
+		m.cast_shadows = true
+		m.apply(infos[id].get("character", {}))
+		_models[id] = m
+	var team: int = infos[id].team
+	m.set_armband(OverdriveRules.color_of(id) if overdrive.on else TEAM_COLORS[team])
+	return m
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -406,6 +446,10 @@ func _update_hud() -> void:
 	_hud.visible = not overdrive.on   # Overdrive heeft een eigen scherm
 	_hud.text = "%s | %s | spelers: %d | ping: %d ms\nKlik = muis vast, Esc = los" % [
 		Network.player_name, _team_label(my_team), players.size(), Network.get_ping_ms()]
+	if local_player and stance.active:
+		_hud.text += "\nCtrl/C = hurken, Z = liggen, Q/E = om de hoek kijken, spatie = springen of opstaan"
+	if local_player and local_player.stance != BodyPose.STAND:
+		_hud.text += "\n" + ("Liggend" if local_player.stance == BodyPose.PRONE else "Gehurkt")
 
 
 func _on_server_lost() -> void:
@@ -432,6 +476,9 @@ func _remove_player(id: int) -> void:
 	if players.has(id):
 		if players[id] == local_player:
 			local_player = null
+		if players[id].model:
+			players[id].remove_child(players[id].model)   # bewaren voor de respawn
+			players[id].model = null
 		players[id].queue_free()
 		players.erase(id)
 

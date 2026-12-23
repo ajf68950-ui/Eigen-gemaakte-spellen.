@@ -1,7 +1,7 @@
 extends Control
 ## Eenvoudig verbindscherm om de netwerkcode te testen.
 ## Wordt later vervangen door het echte hoofdmenu (client/main_menu.tscn).
-## Automatisch verbinden: -- --connect=192.168.1.10 --name=Aljan [--team=Wolven] [--spectator] [--bot]
+## Automatisch verbinden: -- --connect=192.168.1.10 --name=Aljan [--team=Wolven] [--spectator] [--bot [--houdingen]]
 
 var _ip: LineEdit
 var _name: LineEdit
@@ -16,6 +16,7 @@ func _ready() -> void:
 	_build_ui()
 	var args := Network.parse_args()
 	Network.bot_mode = args.has("bot")
+	Network.bot_stances = args.has("houdingen")
 	if args.has("name"):
 		_name.text = str(args["name"])
 	if args.has("team"):

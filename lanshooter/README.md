@@ -13,6 +13,9 @@ draait het ook op oude pc's zonder videokaart, zoals een Dell OptiPlex 3070
 - Voorscherm met knoppen: *Testmap spelen*, *Server joinen* (nog uit), *Instellingen*, *Afsluiten*.
 - Instellingenscherm: spelernaam, muis- en controllergevoeligheid, Y-as omkeren,
   FOV, render-schaal, volledig scherm, V-Sync en volume. Wordt opgeslagen.
+- Houdingen (niet in Overdrive): hurken = Ctrl of C vasthouden (controller: B/rondje tikken), liggen = Z (B/rondje even
+  vasthouden), om een muur kijken = Q en E (LB/RB, L1/R1), springen = spatie (A/kruisje). Springen als je hurkt of ligt = opstaan.
+  Test: `godot --headless --path . --script res://test/houdingen.gd` (of met beeld: `-- --shots=<map>`).
 - Menu werkt met muis, toetsenbord en controller (pijltjes/stick + A of Kruisje).
 
 De testmap, de speler en de server komen uit aparte onderdelen die nu gebouwd worden.
