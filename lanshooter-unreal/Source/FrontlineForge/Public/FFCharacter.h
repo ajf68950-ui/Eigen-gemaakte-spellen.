@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "FFTypes.h"
+#include "FFBodyPose.h"
 #include "FFCharacter.generated.h"
 
 class UCameraComponent;
@@ -23,7 +24,7 @@ class FRONTLINEFORGE_API AFFCharacter : public ACharacter
 	GENERATED_BODY()
 
 public:
-	AFFCharacter();
+	AFFCharacter(const FObjectInitializer& ObjectInitializer);
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -31,6 +32,8 @@ public:
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void OnRep_PlayerState() override;
 	virtual void OnRep_Controller() override;
+	/** Ogen (en dus de start van elk schot) volgen de houding. */
+	virtual FVector GetPawnViewLocation() const override;
 
 	void SetFirstPerson(bool bOn) { bFirstPerson = bOn; UpdateViewMode(); }
 
@@ -47,6 +50,14 @@ public:
 	UPROPERTY(Replicated) int32 AmmoReserve = 90;
 	UPROPERTY(Replicated) bool bReloading = false;
 	UPROPERTY(Replicated) bool bSprinting = false;
+	/** Ligt. Gezet door UFFMovement (server en eigen client). */
+	UPROPERTY(ReplicatedUsing = OnRep_Prone) bool bProne = false;
+	/** Welke kant je op leunt: -1, 0 of 1. */
+	UPROPERTY(Replicated) int8 LeanWish = 0;
+	FFBodyPose GetPose() const;
+	FVector GetFeet() const;
+	/** Voor het testcommando ff.Houding. */
+	void SetTestPose(int32 Stance, int32 InLean);
 	bool IsAiming() const { return bAiming; }
 	bool IsFirstPerson() const { return bFirstPerson; }
 	float GetHitMarkerAlpha() const { return HitMarker; }
@@ -80,6 +91,12 @@ protected:
 	void SprintPressed();
 	void SprintReleased();
 	void CrouchPressed();
+	void CrouchReleased();
+	void PronePressed();
+	void UpdateStanceInput(float Dt);
+	void UpdatePose(float Dt);
+	float RoomAlong(const FVector& Dir, float Max) const;
+	void AnimateBody(float Dt);
 	void ReloadPressed();
 	void ToggleView();
 	void JumpPressed();
@@ -92,6 +109,8 @@ protected:
 	void ServerReload();
 	UFUNCTION(Server, Reliable)
 	void ServerSetSprint(bool bOn);
+	UFUNCTION(Server, Reliable)
+	void ServerSetLean(int8 Wish);
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastShotFx(FVector_NetQuantize End);
 	UFUNCTION(Client, Reliable)
@@ -100,6 +119,8 @@ protected:
 	void ClientGotHit();
 	UFUNCTION()
 	void OnRep_Dead();
+	UFUNCTION()
+	void OnRep_Prone();
 
 	void FinishReload();
 	void PlayShotFx(const FVector& End);
@@ -121,6 +142,7 @@ protected:
 	UPROPERTY() TObjectPtr<USceneComponent> KneeR;
 	UPROPERTY() TObjectPtr<USceneComponent> ArmL;
 	UPROPERTY() TObjectPtr<USceneComponent> ArmR;
+	UPROPERTY() TObjectPtr<USceneComponent> Upper;     // bovenlijf: kantelt bij leunen en liggen
 	UPROPERTY() TObjectPtr<USceneComponent> Torso;
 	UPROPERTY() TObjectPtr<USceneComponent> Head;
 	UPROPERTY() TObjectPtr<UPointLightComponent> MuzzleLight;
@@ -147,7 +169,13 @@ protected:
 	float DamageFlash = 0.f;
 	float RecoilPitch = 0.f;
 	bool bLastHitHead = false;
-	float CrouchBlend = 0.f;
+	float Low = 0.f;             // huidige houding, zie FFBodyPose
+	float Lean = 0.f;
+	int32 WantStance = 0;        // eigen speler: 0 staan, 1 hurken, 2 liggen (blijft staan)
+	bool bCrouchKeyHeld = false;
+	float PadCrouchTime = -1.f;  // hoe lang B/rondje al ingedrukt is
+	float LastYaw = 0.f;
+	int8 TestLean = 0;
 	FName BuiltWeapon = NAME_None;
 	FTimerHandle ReloadTimer;
 };

@@ -3,6 +3,7 @@
 #include "FFPlayerState.h"
 #include "FFPlayerController.h"
 #include "FFWeapons.h"
+#include "FFMovement.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -14,6 +15,11 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+#include "InputCoreTypes.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 
 static constexpr float CapsuleHalf = 92.f;
@@ -21,7 +27,8 @@ static constexpr float WalkSpeed = 420.f;
 static constexpr float SprintSpeed = 640.f;
 static constexpr float AimSpeed = 250.f;
 
-AFFCharacter::AFFCharacter()
+AFFCharacter::AFFCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UFFMovement>(ACharacter::CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	bReplicates = true;
@@ -59,6 +66,7 @@ AFFCharacter::AFFCharacter()
 	Arm->SocketOffset = FVector(0.f, 75.f, 8.f);  // over de rechterschouder (zoals Godot 0.75, 0.08, 1.75)
 	Arm->bUsePawnControlRotation = true;
 	Arm->ProbeSize = 10.f;
+	Arm->bInheritRoll = false;
 
 	TPCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("TPCamera"));
 	TPCamera->SetupAttachment(Arm);
@@ -93,11 +101,14 @@ void AFFCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME_CONDITION(AFFCharacter, AmmoReserve, COND_OwnerOnly);
 	DOREPLIFETIME(AFFCharacter, bReloading);
 	DOREPLIFETIME(AFFCharacter, bSprinting);
+	DOREPLIFETIME_CONDITION(AFFCharacter, bProne, COND_SimulatedOnly);
+	DOREPLIFETIME_CONDITION(AFFCharacter, LeanWish, COND_SkipOwner);
 }
 
 void AFFCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	AddTickPrerequisiteComponent(GetCharacterMovement());   // camera na de beweging bijwerken
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		BuildBody();
@@ -212,7 +223,8 @@ void AFFCharacter::BuildBody()
 		(Side < 0 ? LegL : LegR) = Hip;
 		(Side < 0 ? KneeL : KneeR) = Knee;
 	}
-	Torso = Pivot(this, BodyRoot, FVector(0.f, 0.f, 95.f));
+	Upper = Pivot(this, BodyRoot, FVector(0.f, 0.f, 95.f));
+	Torso = Pivot(this, Upper, FVector::ZeroVector);
 	Part(Torso, CubeMesh, FVector(0, 0, 4), FVector(22, 36, 12), R0, "pants", false);        // heup
 	Part(Torso, CubeMesh, FVector(0, 0, 30), FVector(24, 40, 46), R0, "jacket", false);      // romp
 	Part(Torso, CubeMesh, FVector(0, 0, 9), FVector(25, 39, 5), R0, "belt", false);          // riem
@@ -221,7 +233,7 @@ void AFFCharacter::BuildBody()
 	Part(Torso, CubeMesh, FVector(16, 3, 26), FVector(5, 10, 13), R0, "vest", false);
 	Part(Torso, CubeMesh, FVector(-17, 0, 35), FVector(8, 28, 28), R0, "vest", false);       // rugzakje
 
-	Head = Pivot(this, BodyRoot, FVector(0.f, 0.f, 152.f));
+	Head = Pivot(this, Upper, FVector(0.f, 0.f, 57.f));
 	Part(Head, CylMesh, FVector(0, 0, 0), FVector(11, 11, 12), R0, "skin", false);           // nek
 	Part(Head, SphereMesh, FVector(1, 0, 13), FVector(21, 19, 25), R0, "skin", false);       // hoofd
 	Part(Head, CubeMesh, FVector(10, 0, 14), FVector(2, 12, 2.5f), R0, "brow", false);        // wenkbrauwlijn
@@ -232,7 +244,7 @@ void AFFCharacter::BuildBody()
 
 	for (int32 Side = -1; Side <= 1; Side += 2)
 	{
-		USceneComponent* Shoulder = Pivot(this, BodyRoot, FVector(0.f, 25.f * Side, 145.f));
+		USceneComponent* Shoulder = Pivot(this, Upper, FVector(0.f, 25.f * Side, 50.f));
 		Part(Shoulder, SphereMesh, FVector(0, 0, -2), FVector(14, 14, 14), R0, "jacket", false);
 		Part(Shoulder, CylMesh, FVector(0, 0, -15), FVector(11.5f, 11.5f, 30), R0, "jacket", false);
 		Part(Shoulder, CylMesh, FVector(0, 0, -42), FVector(10, 10, 27), R0, "jacket", false);
@@ -241,12 +253,12 @@ void AFFCharacter::BuildBody()
 	}
 
 	// Wapen in de handen (3e persoon, voor anderen)
-	TPWeaponRoot = Pivot(this, BodyRoot, FVector(20.f, 12.f, 132.f));
+	TPWeaponRoot = Pivot(this, Upper, FVector(20.f, 12.f, 37.f));
 
 	// Mondingsvuur + licht (kort zichtbaar na een schot)
 	MuzzleLight = NewObject<UPointLightComponent>(this);
-	MuzzleLight->SetupAttachment(BodyRoot);
-	MuzzleLight->SetRelativeLocation(FVector(80.f, 12.f, 140.f));
+	MuzzleLight->SetupAttachment(TPWeaponRoot);
+	MuzzleLight->SetRelativeLocation(FVector(60.f, 0.f, 8.f));
 	MuzzleLight->SetIntensity(0.f);
 	MuzzleLight->SetLightColor(FLinearColor(1.f, 0.7f, 0.35f));
 	MuzzleLight->SetAttenuationRadius(500.f);
@@ -401,6 +413,9 @@ void AFFCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
 	PIC->BindAction("Sprint", IE_Pressed, this, &AFFCharacter::SprintPressed);
 	PIC->BindAction("Sprint", IE_Released, this, &AFFCharacter::SprintReleased);
 	PIC->BindAction("Crouch", IE_Pressed, this, &AFFCharacter::CrouchPressed);
+	PIC->BindAction("Crouch", IE_Released, this, &AFFCharacter::CrouchReleased);
+	// Vaste toetsen: zo hoeft DefaultInput.ini (ook een door de editor herschreven versie) niet mee.
+	PIC->BindKey(EKeys::Z, IE_Pressed, this, &AFFCharacter::PronePressed);
 	PIC->BindAction("Reload", IE_Pressed, this, &AFFCharacter::ReloadPressed);
 	PIC->BindAction("ToggleView", IE_Pressed, this, &AFFCharacter::ToggleView);
 }
@@ -436,7 +451,12 @@ void AFFCharacter::LookUpRate(float V)
 	AddControllerPitchInput(V * 45.f * PadSensitivity * Zoom * (bInvertY ? -1.f : 1.f) * GetWorld()->GetDeltaSeconds());
 }
 
-void AFFCharacter::JumpPressed() { if (!bInputBlocked && !bDead) Jump(); }
+void AFFCharacter::JumpPressed()
+{
+	if (bInputBlocked || bDead || bCrouchKeyHeld) return;
+	if (WantStance > 0) WantStance = 0;      // springen vanuit hurken of liggen = opstaan
+	else Jump();
+}
 
 void AFFCharacter::FirePressed()
 {
@@ -452,6 +472,7 @@ void AFFCharacter::AimReleased() { bAiming = false; }
 void AFFCharacter::SprintPressed()
 {
 	if (bDead) return;
+	if (WantStance == 1) WantStance = 0;     // sprinten = uit de hurk
 	bSprinting = true;
 	ServerSetSprint(true);
 }
@@ -467,7 +488,150 @@ void AFFCharacter::ServerSetSprint_Implementation(bool bOn) { bSprinting = bOn; 
 void AFFCharacter::CrouchPressed()
 {
 	if (bDead || bInputBlocked) return;
-	if (bIsCrouched) UnCrouch(); else Crouch();
+	const APlayerController* PC = Cast<APlayerController>(Controller);
+	if (PC && PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Right))
+	{
+		PadCrouchTime = 0.f;                 // tik = hurken, vasthouden = liggen
+		return;
+	}
+	bCrouchKeyHeld = true;                   // toetsenbord: hurken zolang je vasthoudt
+	if (WantStance == 2) WantStance = 0;
+}
+
+void AFFCharacter::CrouchReleased()
+{
+	bCrouchKeyHeld = false;
+	if (PadCrouchTime >= 0.f)
+	{
+		PadCrouchTime = -1.f;
+		if (!bDead && !bInputBlocked) WantStance = WantStance == 1 ? 0 : 1;
+	}
+}
+
+void AFFCharacter::PronePressed()
+{
+	if (bDead || bInputBlocked) return;
+	if (WantStance == 2) { WantStance = 0; return; }
+	if (!GetCharacterMovement()->IsMovingOnGround()) return;
+	// Past je lichaam hier languit, eventueel na een stukje naar voren schuiven?
+	const FVector Fwd = GetActorForwardVector();
+	if (RoomAlong(-Fwd, FFBodyPose::ProneBehind) + RoomAlong(Fwd, 200.f) - 36.f >= FFBodyPose::ProneBehind) WantStance = 2;
+}
+
+void AFFCharacter::ServerSetLean_Implementation(int8 Wish) { LeanWish = FMath::Clamp<int8>(Wish, -1, 1); }
+
+void AFFCharacter::OnRep_Prone()
+{
+	if (UFFMovement* M = Cast<UFFMovement>(GetCharacterMovement())) M->ApplyProxyProne(bProne);
+}
+
+// ------------------------------------------------------------------ houding
+
+/** Testen zonder toetsen: ff.Houding <0 staan|1 hurken|2 liggen> <leunen -1|0|1> <3e persoon 0|1> */
+static FAutoConsoleCommandWithWorldAndArgs GHoudingCmd(TEXT("ff.Houding"), TEXT("Houding van de eigen speler: <0-2> <-1..1> <3e persoon 0/1>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		if (AFFCharacter* C = PC ? Cast<AFFCharacter>(PC->GetPawn()) : nullptr)
+		{
+			C->SetTestPose(Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 0, Args.Num() > 1 ? FCString::Atoi(*Args[1]) : 0);
+			if (Args.Num() > 2) C->SetFirstPerson(FCString::Atoi(*Args[2]) == 0);
+		}
+	}));
+
+void AFFCharacter::SetTestPose(int32 Stance, int32 InLean)
+{
+	WantStance = FMath::Clamp(Stance, 0, 2);
+	TestLean = static_cast<int8>(FMath::Clamp(InLean, -1, 1));
+}
+
+FVector AFFCharacter::GetFeet() const
+{
+	return GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+}
+
+FFBodyPose AFFCharacter::GetPose() const
+{
+	FFBodyPose P;
+	P.Low = Low; P.Lean = Lean; P.Yaw = GetActorRotation().Yaw;
+	return P;
+}
+
+FVector AFFCharacter::GetPawnViewLocation() const { return GetPose().Eye(GetFeet()); }
+
+/** Vrije ruimte vlak boven de grond in deze richting, gerekend vanaf het midden van de speler. */
+float AFFCharacter::RoomAlong(const FVector& Dir, float Max) const
+{
+	const float R = 18.f;
+	const FVector From = GetFeet() + FVector(0.f, 0.f, 40.f);
+	FHitResult Hit;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(FFRuimte), false, this);
+	return GetWorld()->SweepSingleByChannel(Hit, From, From + Dir * (Max - R), FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(R), Q) ? Hit.Distance + R : Max;
+}
+
+/** Eigen speler: toetsen omzetten naar een houding. */
+void AFFCharacter::UpdateStanceInput(float Dt)
+{
+	const APlayerController* PC = Cast<APlayerController>(Controller);
+	UFFMovement* M = Cast<UFFMovement>(GetCharacterMovement());
+	if (!PC || !M) return;
+	if (bInputBlocked) { bCrouchKeyHeld = false; PadCrouchTime = -1.f; }
+	if (PadCrouchTime >= 0.f)
+	{
+		PadCrouchTime += Dt;
+		if (PadCrouchTime > 0.3f) { PadCrouchTime = -1.f; PronePressed(); }
+	}
+	const int32 Want = WantStance == 0 && bCrouchKeyHeld ? 1 : WantStance;
+	M->bWantsToCrouch = Want > 0;
+	M->bWantsToProne = Want == 2;
+
+	int8 Wish = 0;
+	if (!bInputBlocked && !bDead)
+	{
+		Wish = TestLean;
+		if (PC->IsInputKeyDown(EKeys::E) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder)) Wish += 1;
+		if (PC->IsInputKeyDown(EKeys::Q) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder)) Wish -= 1;
+	}
+	Wish = FMath::Clamp<int8>(Wish, -1, 1);
+	if (Wish != LeanWish) { LeanWish = Wish; if (!HasAuthority()) ServerSetLean(Wish); }
+
+	// Liggend: benen niet door een muur laten steken. Eerst naar voren schuiven, en als
+	// dat niet kan niet verder draaien.
+	if (bProne)
+	{
+		const FRotator CR = Controller->GetControlRotation();
+		const auto Behind = [this](float Yaw) { return RoomAlong(-FRotator(0.f, Yaw, 0.f).Vector(), FFBodyPose::ProneBehind); };
+		const float Now = Behind(CR.Yaw);
+		if (Now < FFBodyPose::ProneBehind - 2.f)
+		{
+			AddMovementInput(GetActorForwardVector(), 1.f);
+			if (Now < FFBodyPose::ProneBehind - 15.f && Now < Behind(LastYaw)) Controller->SetControlRotation(FRotator(CR.Pitch, LastYaw, CR.Roll));
+		}
+	}
+	LastYaw = Controller->GetControlRotation().Yaw;
+}
+
+/** Overal (server, jijzelf, anderen): vloeiend naar de gevraagde houding. */
+void AFFCharacter::UpdatePose(float Dt)
+{
+	const float Target = bProne ? 2.f : (bIsCrouched ? 1.f : 0.f);
+	Low = FMath::FInterpConstantTo(Low, Target, Dt, (Low > 1.f || bProne) ? 2.2f : 5.f);
+
+	float Want = (bProne || bDead || !GetCharacterMovement()->IsMovingOnGround() || (bSprinting && GetVelocity().Size2D() > 50.f)) ? 0.f : float(LeanWish);
+	if (Want != 0.f)
+	{
+		// Zit er een muur naast je, dan leun je maar zo ver als past
+		FFBodyPose Upright = GetPose();
+		Upright.Lean = 0.f;
+		const FVector From = Upright.Eye(GetFeet());
+		FHitResult Hit;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(FFLeunen), false, this);
+		if (GetWorld()->SweepSingleByChannel(Hit, From, From + GetActorRightVector() * Want * FFBodyPose::LeanSide, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(16.f), Q))
+		{
+			Want *= FMath::Clamp((Hit.Distance - 2.f) / FFBodyPose::LeanSide, 0.f, 1.f);
+		}
+	}
+	Lean = FMath::FInterpConstantTo(Lean, Want, Dt, 5.f);
 }
 
 void AFFCharacter::ReloadPressed() { if (!bDead && !bReloading) ServerReload(); }
@@ -497,7 +661,7 @@ void AFFCharacter::TryFireOnce()
 	if (Controller)
 	{
 		FRotator CR = Controller->GetControlRotation();
-		CR.Pitch += D.Kick * (bAiming ? 0.6f : 1.f);
+		CR.Pitch += D.Kick * (bAiming ? 0.6f : 1.f) * (bProne ? 0.6f : 1.f);   // liggend steunt het wapen op de grond
 		CR.Yaw += FMath::FRandRange(-0.25f, 0.25f) * D.Kick;
 		Controller->SetControlRotation(CR);
 	}
@@ -521,24 +685,34 @@ void AFFCharacter::ServerFire_Implementation(FVector_NetQuantize100 Start, FVect
 	float Spread = bAim ? D.SpreadAim : D.SpreadHip;
 	if (GetVelocity().Size2D() > 50.f) Spread *= 1.6f;
 	if (!GetCharacterMovement()->IsMovingOnGround()) Spread *= 2.5f;
-	if (bIsCrouched) Spread *= 0.7f;
+	if (bProne) Spread *= 0.5f;
+	else if (bIsCrouched) Spread *= 0.7f;
 	const FVector ShotDir = RS.VRandCone(Dir.GetSafeNormal(), FMath::DegreesToRadians(Spread));
 	const FVector End = Start + ShotDir * D.Range * 100.f;
 
 	// GOK/TODO: nog geen terugspoelen van andere spelers (lag compensation);
 	// op LAN met lage ping is dat bijna onmerkbaar.
+	// Eerst de wereld, dan de spelers met hun echte houding (de capsule zegt niets over
+	// liggen of leunen).
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(FFShot), true, this);
+	for (TActorIterator<AFFCharacter> It(GetWorld()); It; ++It) Q.AddIgnoredActor(*It);
 	FHitResult Hit;
 	const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Pawn, Q);
-	const FVector HitPoint = bHit ? FVector(Hit.ImpactPoint) : End;
+	float Best = bHit ? Hit.Distance : D.Range * 100.f;
+	AFFCharacter* Victim = nullptr;
+	bool bHead = false;
+	for (TActorIterator<AFFCharacter> It(GetWorld()); It; ++It)
+	{
+		float Dist; bool bThisHead;
+		if (*It == this || It->bDead || !It->GetPose().RayHits(Start, ShotDir, It->GetFeet(), Dist, bThisHead) || Dist >= Best) continue;
+		Best = Dist; Victim = *It; bHead = bThisHead;
+	}
+	const FVector HitPoint = Start + ShotDir * Best;
 	MulticastShotFx(HitPoint);
 
-	if (AFFCharacter* Victim = bHit ? Cast<AFFCharacter>(Hit.GetActor()) : nullptr)
+	if (Victim)
 	{
-		const float Feet = Victim->GetActorLocation().Z - Victim->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		const float Height = Victim->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.f;
-		const bool bHead = (HitPoint.Z - Feet) > FFWeapons::HeadHeight * (Height / (CapsuleHalf * 2.f));
-		const int32 Dmg = FFWeapons::DamageAt(WeaponId, Hit.Distance / 100.f, bHead);
+		const int32 Dmg = FFWeapons::DamageAt(WeaponId, Best / 100.f, bHead);
 		AFFPlayerState* VPS = Victim->GetPlayerState<AFFPlayerState>();
 		AFFPlayerState* MPS = GetPlayerState<AFFPlayerState>();
 		const bool bTeammate = VPS && MPS && VPS->Team == MPS->Team;
@@ -649,8 +823,13 @@ void AFFCharacter::OnRep_Dead()
 		bFireHeld = false;
 		bAiming = false;
 		// Simpel "neervallen": lichaam kantelen naar achteren
-		if (BodyRoot) BodyRoot->SetRelativeRotation(FRotator(-85.f, 0.f, 0.f));
-		if (BodyRoot) BodyRoot->SetRelativeLocation(FVector(-20.f, 0.f, -CapsuleHalf + 15.f));
+		// (of blijven liggen als je al lag)
+		if (BodyRoot && !bProne)
+		{
+			BodyRoot->SetRelativeRotation(FRotator(85.f, 0.f, 0.f));
+			BodyRoot->SetRelativeLocation(FVector(20.f, 0.f, -GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 15.f));
+		}
+		else if (Upper) Upper->SetRelativeRotation(FRotator(0.f, 0.f, 12.f));
 		if (IsLocallyControlled())
 		{
 			bFirstPerson = false;
@@ -667,14 +846,16 @@ void AFFCharacter::Tick(float Dt)
 
 	if (HasAuthority())
 	{
-		const float Target = bDead ? 0.f : (bIsCrouched ? 200.f : (bSprinting ? SprintSpeed : WalkSpeed));
+		const float Target = bDead ? 0.f : (bSprinting ? SprintSpeed : WalkSpeed);
 		GetCharacterMovement()->MaxWalkSpeed = Target;
 	}
 	else if (IsLocallyControlled())
 	{
 		GetCharacterMovement()->MaxWalkSpeed = bSprinting ? SprintSpeed : WalkSpeed;
 	}
-	if (IsLocallyControlled() && bAiming) GetCharacterMovement()->MaxWalkSpeed = FMath::Min(GetCharacterMovement()->MaxWalkSpeed, AimSpeed);
+	if (IsLocallyControlled() && !bDead) UpdateStanceInput(Dt);
+	UpdatePose(Dt);
+	if ((IsLocallyControlled() && bAiming) || (LeanWish != 0 && !bSprinting)) GetCharacterMovement()->MaxWalkSpeed = FMath::Min(GetCharacterMovement()->MaxWalkSpeed, AimSpeed);
 
 	if (GetNetMode() == NM_DedicatedServer) return;
 
@@ -687,6 +868,24 @@ void AFFCharacter::Tick(float Dt)
 	// Zoom
 	if (IsLocallyControlled())
 	{
+		// Camera op de ogen van deze houding; bij leunen kantelt het beeld een beetje mee
+		const float LeanNow = GetPose().LeanNow(), Lying = FMath::Clamp(Low - 1.f, 0.f, 1.f);
+		const FVector Eye = GetPawnViewLocation();
+		FPCamera->SetWorldLocation(Eye);
+		Arm->SetWorldLocation(Eye);
+		Arm->SocketOffset = FVector(0.f, 75.f * (1.f + 2.f * FMath::Min(0.f, LeanNow)), 8.f + 35.f * Lying);   // links leunen = linkerschouder
+		if (APlayerController* PC = Cast<APlayerController>(Controller))
+		{
+			FRotator CR = PC->GetControlRotation();
+			CR.Roll = FFBodyPose::LeanRoll * LeanNow;
+			PC->SetControlRotation(CR);
+			if (PC->PlayerCameraManager)
+			{
+				// Liggend kun je minder ver omhoog en omlaag kijken
+				PC->PlayerCameraManager->ViewPitchMax = FMath::Lerp(85.f, 45.f, Lying);
+				PC->PlayerCameraManager->ViewPitchMin = FMath::Lerp(-85.f, -30.f, Lying);
+			}
+		}
 		const float TargetFov = bAiming ? FFWeapons::Get(WeaponId).ZoomFov : BaseFov;
 		FPCamera->SetFieldOfView(FMath::FInterpTo(FPCamera->FieldOfView, TargetFov, Dt, 14.f));
 		TPCamera->SetFieldOfView(FMath::FInterpTo(TPCamera->FieldOfView, bAiming ? TargetFov + 15.f : BaseFov - 5.f, Dt, 10.f));
@@ -719,36 +918,71 @@ void AFFCharacter::Tick(float Dt)
 
 	if (bDead || !LegL) return;
 
-	// Simpele procedurele animatie: lopen, hurken, richten.
+	AnimateBody(Dt);
+}
+
+// ------------------------------------------------------------------ animatie
+
+/** Simpele procedurele animatie: lopen, hurken, liggen, kruipen, leunen en richten. */
+void AFFCharacter::AnimateBody(float Dt)
+{
 	const float Speed = GetVelocity().Size2D();
-	const float Move = FMath::Clamp(Speed / WalkSpeed, 0.f, 1.5f);
-	WalkPhase += Dt * Speed / 55.f;
-	CrouchBlend = FMath::FInterpTo(CrouchBlend, bIsCrouched ? 1.f : 0.f, Dt, 10.f);
-	const float Swing = FMath::Sin(WalkPhase) * 32.f * Move;
-	const float Hip = 70.f * CrouchBlend;
-	const float Knee = -110.f * CrouchBlend;
-	LegL->SetRelativeRotation(FRotator(Hip + Swing, 0.f, 0.f));
-	LegR->SetRelativeRotation(FRotator(Hip - Swing, 0.f, 0.f));
-	KneeL->SetRelativeRotation(FRotator(Knee - FMath::Max(0.f, -FMath::Sin(WalkPhase)) * 45.f * Move, 0.f, 0.f));
-	KneeR->SetRelativeRotation(FRotator(Knee - FMath::Max(0.f, FMath::Sin(WalkPhase)) * 45.f * Move, 0.f, 0.f));
-
-	// Lichaam omlaag bij hurken, zodat de voeten op de grond blijven
-	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	const float Drop = 37.f * CrouchBlend;
-	BodyRoot->SetRelativeLocation(FVector(0.f, 0.f, -Half - Drop + (CapsuleHalf - Half)));
-	BodyRoot->SetRelativeRotation(FRotator::ZeroRotator);
-	LegL->SetRelativeLocation(FVector(0.f, -11.f, 95.f));
-	LegR->SetRelativeLocation(FVector(0.f, 11.f, 95.f));
-
+	const float Lying = FMath::Clamp(Low - 1.f, 0.f, 1.f);
+	const float Crouched = FMath::Clamp(Low, 0.f, 1.f) * (1.f - Lying);
+	const float L = GetPose().LeanNow();
+	const float Move = FMath::Clamp(Speed / WalkSpeed, 0.f, 1.5f) * (1.f - Lying);
+	WalkPhase += Dt * Speed / (Lying > 0.5f ? 20.f : 55.f);
+	const float Wave = FMath::Sin(WalkPhase);
+	const float Swing = Wave * 32.f * Move;
+	const float Hip = 70.f * Crouched - 70.f * FMath::Sin(Lying * PI);     // onderweg naar liggen: door de knieen
+	const float Knee = -110.f * Crouched;
 	const float AimPitch = FRotator::NormalizeAxis(GetBaseAimRotation().Pitch);
-	Torso->SetRelativeRotation(FRotator(AimPitch * 0.25f + 8.f * CrouchBlend, 0.f, 0.f));
-	Head->SetRelativeRotation(FRotator(AimPitch * 0.6f, 0.f, 0.f));
+
+	// Lichaam: voeten op de grond, liggend voorover met de heup achter je
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float Drop = 37.f * FMath::Clamp(Low, 0.f, 1.f);
+	const FRotator BodyRot(-90.f * Lying, 0.f, 0.f);
+	const FVector HipAt = FMath::Lerp(FVector(0.f, 13.f * L, 95.f - Drop), FVector(-46.f, 0.f, 20.f), Lying);
+	BodyRoot->SetRelativeRotation(BodyRot);
+	BodyRoot->SetRelativeLocation(FVector(0.f, 0.f, -Half) + HipAt - BodyRot.RotateVector(FVector(0.f, 0.f, 95.f)));
+
+	// Benen: lopen en hurken, of plat gespreid en om en om optrekken (kruipen)
+	const float Crawl = FMath::Clamp(Speed / 70.f, 0.f, 1.f) * Lying;
+	const auto Leg = [&](USceneComponent* Thigh, USceneComponent* Shin, float Side, float S)
+	{
+		const float Pull = FMath::Max(0.f, S) * Crawl;
+		Thigh->SetRelativeLocation(FVector(0.f, 11.f * Side, 95.f));
+		Thigh->SetRelativeRotation(FRotator(Hip - Side * Swing, 0.f, 8.f * L - Side * (8.f * Lying + 48.f * Pull)));
+		Shin->SetRelativeRotation(FRotator(Knee - FMath::Max(0.f, S) * 45.f * Move, 0.f, Side * 70.f * Pull));
+	};
+	Leg(LegL, KneeL, -1.f, -Wave);
+	Leg(LegR, KneeR, 1.f, Wave);
+
+	// Bovenlijf: opzij bij leunen, borst iets van de grond bij liggen
+	Upper->SetRelativeRotation(FRotator(14.f * Lying, 0.f, 24.f * L));
+	Torso->SetRelativeRotation(FRotator((AimPitch * 0.25f + 8.f * Crouched) * (1.f - Lying), 0.f, 0.f));
+	Head->SetRelativeRotation(FRotator(AimPitch * 0.6f + 76.f * Lying, 0.f, -8.f * L));
 	ArmR->SetRelativeRotation(FRotator(72.f + AimPitch, 0.f, -10.f));
 	ArmL->SetRelativeRotation(FRotator(80.f + AimPitch, 0.f, 25.f));
-	TPWeaponRoot->SetRelativeRotation(FRotator(AimPitch, 0.f, 0.f));
-	if (bSprinting && Move > 0.5f)
+	TPWeaponRoot->SetRelativeLocationAndRotation(FVector(20.f, 12.f, 37.f), FRotator(AimPitch, 0.f, 0.f));
+	if (bSprinting && Move > 0.5f && Lying <= 0.f)
 	{
 		ArmR->SetRelativeRotation(FRotator(40.f + Swing * 0.5f, 0.f, -10.f));
 		TPWeaponRoot->SetRelativeRotation(FRotator(-30.f, 30.f, 0.f));
 	}
+	if (Lying <= 0.f) return;
+
+	// Liggend: wapen voor je op de grond, armen ernaartoe
+	const FQuat Yaw = GetActorQuat();
+	const FVector Gun = GetFeet() + Yaw.RotateVector(FVector(52.f, 9.f, 26.f));
+	const FQuat GunRot = Yaw * FRotator(AimPitch, 0.f, 0.f).Quaternion();
+	TPWeaponRoot->SetWorldLocationAndRotation(FMath::Lerp(TPWeaponRoot->GetComponentLocation(), Gun, Lying), FQuat::Slerp(TPWeaponRoot->GetComponentQuat(), GunRot, Lying));
+	const auto Reach = [&](USceneComponent* A, const FVector& OnGun)
+	{
+		const FVector To = TPWeaponRoot->GetComponentLocation() + TPWeaponRoot->GetComponentQuat().RotateVector(OnGun) - A->GetComponentLocation();
+		const FQuat Rot = FRotationMatrix::MakeFromZX(-To, GetActorUpVector()).ToQuat();
+		A->SetWorldRotation(FQuat::Slerp(A->GetComponentQuat(), Rot, Lying));
+	};
+	Reach(ArmR, FVector(0.f, 0.f, -5.f));
+	Reach(ArmL, FVector(16.f, -2.f, -2.f));
 }

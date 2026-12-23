@@ -31,7 +31,9 @@ controllers zijn nog niet getest.
 | Lopen / kijken | WASD / muis | linker / rechter stick |
 | Schieten / richten | linker / rechter muisknop | RT / LT (R2 / L2) |
 | Springen | spatie | A (kruisje) |
-| Hurken | Ctrl of C | B (rondje) |
+| Hurken | Ctrl of C vasthouden | B (rondje) tikken |
+| Liggen | Z | B (rondje) even vasthouden |
+| Om een muur kijken (leunen) | Q links, E rechts | LB / RB (L1 / R1) |
 | Sprinten | Shift | linker stick indrukken |
 | Herladen | R | X (vierkant) |
 | 1e / 3e persoon | V | D-pad omhoog |
@@ -112,5 +114,5 @@ Heeft een level geen startplekken voor teams, dan bouwt `FFMapBuilder` de map in
 - Nog geen geluid, geen ramen in de rechte buitenmuren, geen bots, geen terugspoelen bij treffers
   (lag compensation; op LAN merk je dat nauwelijks). Friendly fire staat uit.
 - Klassiek inputsysteem (geen Enhanced Input), omdat dat zonder assets werkt.
-- Headshot = treffer boven 1,42 m vanaf de voeten (bij hurken naar verhouding lager).
+- Headshot = treffer boven 1,42 m vanaf de voeten (bij hurken 1,14 m, liggend alleen het hoofd zelf; zie `FFBodyPose`).
 - Scorelimiet 50 kills, ronde 15 minuten, daarna 15 s scorebord en nieuwe ronde.

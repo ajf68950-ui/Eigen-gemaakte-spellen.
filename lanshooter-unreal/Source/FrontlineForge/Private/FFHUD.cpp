@@ -123,6 +123,7 @@ void AFFHUD::DrawStatus(AFFCharacter* C)
 	const float HP = FMath::Clamp(C->Health / 100.f, 0.f, 1.f);
 	DrawRect(HP > 0.3f ? FLinearColor(0.85f, 0.85f, 0.8f, 0.9f) : FLinearColor(1, 0.3f, 0.25f, 0.9f), 48 * S, Y + 34 * S, 244 * S * HP, 8 * S);
 	Txt(FString::Printf(TEXT("+ %d"), C->Health), 50 * S, Y + 2 * S, FLinearColor::White, 1.3f);
+	if (C->bProne || C->bIsCrouched) Txt(C->bProne ? TEXT("Liggend") : TEXT("Gehurkt"), 50 * S, Y - 24 * S, FLinearColor(0.8f, 0.8f, 0.75f), 0.85f);
 	// Munitie rechtsonder
 	const FFWeaponDef& D = FFWeapons::Get(C->WeaponId);
 	DrawRect(FLinearColor(0, 0, 0, 0.5f), Canvas->ClipX - 340 * S, Y, 300 * S, 50 * S);
