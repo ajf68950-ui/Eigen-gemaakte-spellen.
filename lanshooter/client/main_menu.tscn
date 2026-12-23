@@ -58,11 +58,11 @@ layout_mode = 2
 text = "Testmap spelen"
 
 [node name="JoinButton" type="Button" parent="Center/VBox"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
-disabled = true
-tooltip_text = "Komt zodra de server klaar is."
-text = "Server joinen (binnenkort)"
+tooltip_text = "Verbind met een server via IP-adres (poort 8832)."
+text = "Server joinen"
 
 [node name="SettingsButton" type="Button" parent="Center/VBox"]
 unique_name_in_owner = true
