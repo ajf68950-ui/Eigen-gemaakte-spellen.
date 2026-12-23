@@ -10,10 +10,10 @@ namespace FF
     ///
     /// Toetsenbord/muis: WASD lopen, muis kijken, links schieten, rechts richten,
     /// spatie springen, Ctrl/C hurken, Shift sprinten, R herladen, V 1e/3e persoon,
-    /// Tab scorebord, M team/wapen, Esc menu.
+    /// Tab scorebord, M kaart, B team/wapen, Esc menu.
     /// Controller: linkerstick lopen, rechterstick kijken, RT schieten, LT richten,
     /// A/kruis springen, B/rondje hurken, X/vierkant herladen, L3 sprinten,
-    /// Y/driehoek of d-pad omhoog 1e/3e persoon, View/Share scorebord,
+    /// Y/driehoek of d-pad omhoog 1e/3e persoon, d-pad omlaag kaart, View/Share scorebord,
     /// Menu/Options pauze, LB/RB andere speler volgen (spectator).
     /// </summary>
     public static class GameInput
@@ -85,7 +85,8 @@ namespace FF
         public static bool ReloadPressed => !Blocked && ((K != null && K.rKey.wasPressedThisFrame) || (G != null && G.buttonWest.wasPressedThisFrame));
         public static bool SwitchCameraPressed => !Blocked && ((K != null && K.vKey.wasPressedThisFrame) || (G != null && (G.buttonNorth.wasPressedThisFrame || G.dpad.up.wasPressedThisFrame)));
         public static bool ScoreboardHeld => (K != null && K.tabKey.isPressed) || (G != null && G.selectButton.isPressed);
-        public static bool TeamMenuPressed => (K != null && K.mKey.wasPressedThisFrame);
+        public static bool TeamMenuPressed => (K != null && K.bKey.wasPressedThisFrame);
+        public static bool MapPressed => (K != null && K.mKey.wasPressedThisFrame) || (G != null && G.dpad.down.wasPressedThisFrame);
         public static bool PausePressed => (K != null && K.escapeKey.wasPressedThisFrame) || (G != null && G.startButton.wasPressedThisFrame);
         public static bool NextTargetPressed => !Blocked && ((M != null && M.leftButton.wasPressedThisFrame) || (G != null && G.rightShoulder.wasPressedThisFrame));
         public static bool PrevTargetPressed => !Blocked && ((M != null && M.rightButton.wasPressedThisFrame) || (G != null && G.leftShoulder.wasPressedThisFrame));
