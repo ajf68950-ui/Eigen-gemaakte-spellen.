@@ -80,7 +80,7 @@ namespace FF
             dist[MapKit.LayerTier1] = new[] { 30f, 45f, 80f }[q];
             dist[MapKit.LayerTier2] = new[] { 14f, 22f, 40f }[q];
             cam.layerCullDistances = dist;
-            cam.layerCullSpherical = true;
+            // (layerCullSpherical werkt alleen in de ingebouwde renderer, niet in URP: weggelaten.)
             cam.farClipPlane = 220f;
             var data = cam.GetUniversalAdditionalCameraData();
             if (data != null)
