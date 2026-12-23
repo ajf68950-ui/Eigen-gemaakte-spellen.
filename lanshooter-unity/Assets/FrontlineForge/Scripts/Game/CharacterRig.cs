@@ -359,7 +359,7 @@ namespace FF
             // Benen
             float hipY = Mathf.Lerp(0.95f, 0.62f, Mathf.Clamp01(Low)) - Mathf.Abs(c2) * 0.025f * amount;
             hipY = Mathf.Lerp(hipY, 0.2f, pr);
-            _hips.localPosition = new Vector3(0.13f * lean, hipY, Mathf.Lerp(-0.08f * cr, -0.5f, pr));
+            _hips.localPosition = new Vector3(0.13f * lean, hipY, Mathf.Lerp(-0.08f * cr, -0.5f, pr * (2f - pr)));
             float kneel = 70f * Mathf.Sin(pr * Mathf.PI);      // onderweg naar liggen: door de knieën
             var hips = Quaternion.Euler(90f * pr, 0, -6f * lean);
             _hips.localRotation = hips;
