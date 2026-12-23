@@ -52,6 +52,17 @@ namespace FF.EditorTools
         {
             FFMapTools.BakeAll();
         }
+
+        /// <summary>Opdrachtregel: een map uit de code bouwen en het licht bakken (-bakmap dagbesteding).</summary>
+        public static void BakeOneCli()
+        {
+            var a = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(a, "-bakmap");
+            if (i < 0 || i + 1 >= a.Length) { Debug.LogError("[Licht] Geef -bakmap <id> mee."); return; }
+            FFMapTools.Bake(a[i + 1]);
+            BakeLight(a[i + 1]);
+        }
+
         /// <summary>Opdrachtregel: alleen het licht van alle map-prefabs.</summary>
         public static void BakeLightCli()
         {

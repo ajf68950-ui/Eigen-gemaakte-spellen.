@@ -59,7 +59,7 @@ namespace FF.Setup
             if (s.result == BuildResult.Succeeded)
             {
                 Debug.Log($"[Frontline Forge] {what} klaar: {opt.locationPathName} ({s.totalSize / (1024 * 1024)} MB, {s.totalTime.TotalSeconds:0} s)");
-                EditorUtility.RevealInFinder(opt.locationPathName);
+                if (!Application.isBatchMode) EditorUtility.RevealInFinder(opt.locationPathName);
             }
             else
             {

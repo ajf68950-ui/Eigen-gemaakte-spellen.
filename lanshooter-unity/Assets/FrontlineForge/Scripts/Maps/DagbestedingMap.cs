@@ -781,7 +781,7 @@ namespace FF
                 Props.OfficeChair(k, T(x, 1.55f, 180));
             }
             Props.Copier(k, T(27.5f, 7.4f, 90));
-            Props.Cabinet(k, T(30.6f, 5.0f, -90), 1.5f, 1.1f, 0.45f);
+            Props.Cabinet(k, T(30.6f, 5.0f, -90), 1.5f, 1.95f, 0.45f);
             Props.Plant(k, T(30.4f, 7.9f), 0.9f);
             // Kantoor
             foreach (var x in new[] { 32.4f, 34.4f })
@@ -793,8 +793,8 @@ namespace FF
             Props.OfficeChair(k, T(36.4f, 1.55f, 180));
             Props.Sofa(k, T(38.62f, 2.6f, -90), 2.6f, "fabric_blue");
             Props.Cabinet(k, T(32.65f, 3.55f, 0), 2.9f, 1.2f, 0.5f);
-            Props.Cabinet(k, T(33.0f, 5.05f, 180), 3.6f, 1.2f, 0.5f);
-            Props.Cabinet(k, T(34.55f, 6.05f, 90), 1.5f, 1.2f, 0.5f);
+            Props.Cabinet(k, T(33.0f, 5.05f, 180), 3.6f, 1.95f, 0.5f);
+            Props.Cabinet(k, T(34.55f, 6.05f, 90), 1.5f, 1.5f, 0.5f);
             Props.DeskPc(k, T(35.9f, 7.62f, 180), 1.6f);
             Props.OfficeChair(k, T(35.9f, 6.8f, 0));
             Props.Plant(k, T(38.6f, 7.8f), 1.1f);
@@ -827,7 +827,7 @@ namespace FF
             // Linker kolom
             Props.DeskPc(k, T(0.32f + 0.38f, 12.6f, 90), 1.4f);
             Props.OfficeChair(k, T(1.5f, 12.6f, -90));
-            Props.Cabinet(k, T(5.95f, 12.4f, -90), 1.2f, 1.1f, 0.5f);
+            Props.Cabinet(k, T(5.95f, 12.4f, -90), 1.2f, 1.95f, 0.5f);
             Props.Sofa(k, T(0.75f, 15.4f, 90), 2.0f, "fabric_red");
             Props.RoundTable(k, T(2.2f, 15.4f), 0.45f, 0.45f);
             Props.Bookshelf(k, T(0.5f, 18.7f, 90), 2.4f);
