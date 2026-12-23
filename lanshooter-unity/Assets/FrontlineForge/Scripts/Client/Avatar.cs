@@ -20,11 +20,11 @@ namespace FF
         public int Hp { get; private set; }
         public float Yaw { get; private set; }
         public float Pitch { get; private set; }
-        public Vector3 EyePosition => transform.position + Vector3.up * ServerGame.EyeHeight(_crouch);
+        public Vector3 EyePosition => _body.Eye(transform.position);
 
-        struct Snap { public float T; public Vector3 Pos; public float Yaw, Pitch; public int Flags; public int Hp; public int Power; }
+        struct Snap { public float T; public Vector3 Pos; public BodyPose Body; public float Pitch; public int Flags; public int Hp; public int Power; }
         readonly List<Snap> _buf = new List<Snap>();
-        bool _crouch;
+        BodyPose _body;
         PowerAura _aura;
         public Vector3? Muzzle => _flash != null ? _flash.transform.position : (Vector3?)null;
         string _character, _weapon;
@@ -66,14 +66,14 @@ namespace FF
             }
         }
 
-        public void Push(float serverTime, Vector3 pos, float yaw, float pitch, int flags, int hp, int power)
+        public void Push(float serverTime, Vector3 pos, BodyPose body, float pitch, int flags, int hp, int power)
         {
             if (_buf.Count > 0 && serverTime <= _buf[_buf.Count - 1].T) return;
             bool wasAlive = _buf.Count > 0 && (_buf[_buf.Count - 1].Flags & 1) != 0;
             bool alive = (flags & 1) != 0;
             // Respawn: niet vanaf de oude plek laten "glijden"
             if (alive && !wasAlive) _buf.Clear();
-            _buf.Add(new Snap { T = serverTime, Pos = pos, Yaw = yaw, Pitch = pitch, Flags = flags, Hp = hp, Power = power });
+            _buf.Add(new Snap { T = serverTime, Pos = pos, Body = body, Pitch = pitch, Flags = flags, Hp = hp, Power = power });
             if (_buf.Count > 30) _buf.RemoveAt(0);
             Hp = hp;
         }
@@ -92,17 +92,17 @@ namespace FF
             }
             float f = b.T > a.T ? Mathf.InverseLerp(a.T, b.T, renderTime) : 1f;
             transform.position = Vector3.Lerp(a.Pos, b.Pos, f);
-            Yaw = Mathf.LerpAngle(a.Yaw, b.Yaw, f);
+            _body = BodyPose.Lerp(a.Body, b.Body, f);
+            Yaw = _body.Yaw;
             Pitch = Mathf.Lerp(a.Pitch, b.Pitch, f);
             transform.rotation = Quaternion.Euler(0, Yaw, 0);
             int flags = b.Flags;
             bool alive = (flags & 1) != 0;
             if (alive && !Alive) Rig.ResetDeath();
             Alive = alive;
-            _crouch = (flags & 2) != 0;
             Rig.Alive = Alive;
-            Rig.Crouch = _crouch;
-            Rig.Aiming = (flags & 4) != 0;
+            Rig.Low = _body.Low; Rig.Lean = _body.Lean;
+            Rig.Aiming = (flags & 2) != 0;
             Rig.Pitch = Pitch;
             // Lang dood: verbergen
             bool longDead = !alive && _buf.Count > 0 && renderTime - LastAliveTime() > 4f;

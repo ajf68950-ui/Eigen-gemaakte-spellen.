@@ -9,6 +9,7 @@ namespace FF
     /// Zelf testen zonder te klikken:
     ///   FrontlineForge.exe -autoplay dagbesteding -mode overdrive -bots 7 -shots C:\map -seconds 60
     /// Start meteen een potje, doet mee, bewaart om de paar seconden een schermafbeelding,
+    /// Met -houdingen erbij: test staan, hurken, liggen en leunen (zie HoudingTest).
     /// schrijft fps en stand in het logboek en sluit daarna af. Verandert geen instellingen.
     /// </summary>
     public class AutoTest : MonoBehaviour
@@ -34,6 +35,7 @@ namespace FF
             g.SendTeam(Msg.TeamAuto);
             yield return new WaitForSeconds(1f);
             if (!Modes.Arena) { g.SendLoadout(Weapons.Default); g.Hud.ClosePreMatch(); }
+            if (Settings.HasFlag("houdingen")) { yield return HoudingTest.Run(g, dir); Debug.Log("[Test] Klaar."); Application.Quit(); yield break; }
             int n = 1, frames = Time.frameCount; float t = Time.time, worst = 0;
             while (Time.time < end)
             {
@@ -49,7 +51,7 @@ namespace FF
             Application.Quit();
         }
 
-        static void Shot(string dir, string name)
+        public static void Shot(string dir, string name)
         {
             if (dir != "") ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
         }

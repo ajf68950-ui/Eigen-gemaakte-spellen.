@@ -9,10 +9,10 @@ namespace FF
     /// direct apparaten.
     ///
     /// Toetsenbord/muis: WASD lopen, muis kijken, links schieten, rechts richten,
-    /// spatie springen, Ctrl/C hurken, Shift sprinten, R herladen, V 1e/3e persoon,
+    /// spatie springen, Ctrl/C vasthouden hurken, Z liggen, Q/E om een hoek leunen, Shift sprinten, R herladen, V 1e/3e persoon,
     /// Tab scorebord, M kaart, B team/wapen, Esc menu.
     /// Controller: linkerstick lopen, rechterstick kijken, RT schieten, LT richten,
-    /// A/kruis springen, B/rondje hurken, X/vierkant herladen, L3 sprinten,
+    /// A/kruis springen, B/rondje tikken hurken en vasthouden liggen, LB/RB leunen, X/vierkant herladen, L3 sprinten,
     /// Y/driehoek of d-pad omhoog 1e/3e persoon, d-pad omlaag kaart, View/Share scorebord,
     /// Menu/Options pauze, LB/RB andere speler volgen (spectator).
     /// Overdrive: 1-6, muiswiel of Q/E wisselt van wapen, op de controller LB/RB. Springknop
@@ -29,12 +29,27 @@ namespace FF
 
         public static bool UsingGamepad { get; private set; }
 
+        const float PadHoldTime = 0.3f;
+        static float _padCrouchT = -1f;
+        static bool _padCrouchTap, _padProne;
+
         public static void Update()
         {
             if (G != null && (G.leftStick.ReadValue().sqrMagnitude > 0.1f || G.rightStick.ReadValue().sqrMagnitude > 0.1f ||
                               G.buttonSouth.wasPressedThisFrame || G.rightTrigger.ReadValue() > 0.3f)) UsingGamepad = true;
             if (M != null && M.delta.ReadValue().sqrMagnitude > 4f) UsingGamepad = false;
             if (K != null && K.anyKey.wasPressedThisFrame) UsingGamepad = false;
+
+            // B/rondje: kort = hurken, even vasthouden = liggen
+            _padCrouchTap = _padProne = false;
+            if (G == null || Blocked) { _padCrouchT = -1f; return; }
+            if (G.buttonEast.wasPressedThisFrame) _padCrouchT = 0f;
+            else if (_padCrouchT >= 0f)
+            {
+                _padCrouchT += Time.unscaledDeltaTime;
+                if (!G.buttonEast.isPressed) { _padCrouchTap = true; _padCrouchT = -1f; }
+                else if (_padCrouchT > PadHoldTime) { _padProne = true; _padCrouchT = -1f; }
+            }
         }
 
         public static Vector2 Move
@@ -118,6 +133,16 @@ namespace FF
         }
 
         public static bool CrouchHeld => !Blocked && ((K != null && (K.leftCtrlKey.isPressed || K.cKey.isPressed)) || (G != null && G.buttonEast.isPressed));
+        /// <summary>Alleen het toetsenbord: hurken zolang je de toets vasthoudt.</summary>
+        public static bool CrouchKeyHeld => !Blocked && K != null && (K.leftCtrlKey.isPressed || K.cKey.isPressed);
+        /// <summary>Alleen de controller: tik = hurken aan of uit.</summary>
+        public static bool CrouchTapped => !Blocked && _padCrouchTap;
+        /// <summary>Liggen aan of uit.</summary>
+        public static bool PronePressed => !Blocked && (_padProne || (K != null && K.zKey.wasPressedThisFrame));
+        /// <summary>Om een hoek kijken: -1 links, +1 rechts.</summary>
+        public static float Lean => Blocked ? 0f :
+            ((K != null && K.eKey.isPressed) || (G != null && G.rightShoulder.isPressed) ? 1f : 0f) -
+            ((K != null && K.qKey.isPressed) || (G != null && G.leftShoulder.isPressed) ? 1f : 0f);
         public static bool SprintHeld => !Blocked && ((K != null && K.leftShiftKey.isPressed) || (G != null && G.leftStickButton.isPressed));
         public static bool ReloadPressed => !Blocked && ((K != null && K.rKey.wasPressedThisFrame) || (G != null && G.buttonWest.wasPressedThisFrame));
         public static bool SwitchCameraPressed => !Blocked && ((K != null && K.vKey.wasPressedThisFrame) || (G != null && (G.buttonNorth.wasPressedThisFrame || G.dpad.up.wasPressedThisFrame)));

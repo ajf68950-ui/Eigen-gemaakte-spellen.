@@ -302,8 +302,9 @@ namespace FF
             for (int i = 0; i < n; i++)
             {
                 ulong id = r.U64(); var pos = r.V3(); float yaw = r.Angle(), pitch = r.Angle(); int flags = r.U8(), hp = r.U8(), power = r.U8();
+                var body = r.Body(yaw);
                 if (id == MyId) { Hp = hp; continue; }
-                if (Avatars.TryGetValue(id, out var a) && a != null) a.Push(st, pos, yaw, pitch, flags, hp, power);
+                if (Avatars.TryGetValue(id, out var a) && a != null) a.Push(st, pos, body, pitch, flags, hp, power);
             }
         }
 
@@ -438,8 +439,8 @@ namespace FF
             if (Player != null && Time.time >= _nextState)
             {
                 _nextState = Time.time + 1f / Msg.StateRate;
-                int flags = (Player.Crouching ? 1 : 0) | (Player.Aiming ? 2 : 0);
-                Net.I.SendToServer(new PacketWriter(Msg.CState).V3(Player.transform.position).Angle(Player.Yaw).Angle(Player.Pitch).U8(flags), false);
+                int flags = Player.Aiming ? 1 : 0;
+                Net.I.SendToServer(new PacketWriter(Msg.CState).V3(Player.transform.position).Angle(Player.Yaw).Angle(Player.Pitch).U8(flags).Body(Player.Body), false);
             }
         }
 

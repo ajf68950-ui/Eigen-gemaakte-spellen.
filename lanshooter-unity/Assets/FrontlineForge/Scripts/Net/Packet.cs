@@ -7,7 +7,7 @@ namespace FF
     /// <summary>Berichttypes. Client -> server onder 50, server -> client vanaf 50.</summary>
     public static class Msg
     {
-        public const int ProtocolVersion = 2;      // 2: spelmodus Overdrive
+        public const int ProtocolVersion = 3;      // 2: spelmodus Overdrive, 3: liggen en leunen
         public const ushort DefaultPort = 8832;
         public const int MaxPerTeam = 12;           // 12 vs 12
         public const int MaxClients = 32;           // 24 spelers + spectators (GOK)
@@ -51,6 +51,8 @@ namespace FF
         public PacketWriter F(float v) { _w.Write(v); return this; }
         public PacketWriter Str(string v) { _w.Write(v ?? ""); return this; }
         public PacketWriter V3(Vector3 v) { _w.Write(v.x); _w.Write(v.y); _w.Write(v.z); return this; }
+        /// <summary>Houding in 2 bytes. De kijkrichting (Yaw) gaat apart mee.</summary>
+        public PacketWriter Body(BodyPose p) => U8(Mathf.RoundToInt(p.Low * 100f)).S8(Mathf.RoundToInt(p.Lean * 100f));
         /// <summary>Hoek in graden als 16 bits.</summary>
         public PacketWriter Angle(float deg)
         {
@@ -80,6 +82,11 @@ namespace FF
         public float F() => _r.ReadSingle();
         public string Str() => _r.ReadString();
         public Vector3 V3() => new Vector3(_r.ReadSingle(), _r.ReadSingle(), _r.ReadSingle());
+        public BodyPose Body(float yaw)
+        {
+            float low = Mathf.Clamp(U8() / 100f, 0f, BodyPose.Prone);
+            return new BodyPose(low, Mathf.Clamp(S8() / 100f, -1f, 1f), yaw);
+        }
         public float Angle() => _r.ReadInt16() / 100f;
     }
 }

@@ -4,14 +4,14 @@ using UnityEngine;
 namespace FF
 {
     /// <summary>
-    /// De eigen speler: lopen, sprinten, hurken, springen, kijken, 1e/3e persoon
+    /// De eigen speler: lopen, sprinten, hurken, liggen, springen, leunen, kijken, 1e/3e persoon
     /// (V / d-pad omhoog), richten en schieten. Beweging wordt lokaal gedaan
     /// (voelt direct) en 30x per seconde naar de server gestuurd; de server
     /// beslist over treffers, schade en munitie.
     /// </summary>
     public class PlayerController : MonoBehaviour
     {
-        const float WalkSpeed = 4.2f, SprintSpeed = 6.4f, CrouchSpeed = 2.0f, AimSpeed = 2.6f;
+        const float WalkSpeed = 4.2f, SprintSpeed = 6.4f, CrouchSpeed = 2.0f, ProneSpeed = 0.9f, AimSpeed = 2.6f;
         const float JumpSpeed = 4.6f, Gravity = 16f;
         static readonly Vector3 ThirdOffset = new Vector3(0.55f, 0.12f, -1.9f);   // over de rechterschouder
 
@@ -19,7 +19,11 @@ namespace FF
         public CharacterController Cc { get; private set; }
         public CharacterRig Rig { get; private set; }
         public float Yaw, Pitch;
-        public bool Crouching { get; private set; }
+        /// <summary>Waar je naartoe gaat: 0 staan, 1 hurken, 2 liggen. Body.Low is waar je nu bent.</summary>
+        public int Stance { get; private set; }
+        public bool Crouching => Stance == 1;
+        public bool Lying => Stance == 2;
+        public BodyPose Body => new BodyPose(_low, _lean, Yaw);
         public bool Aiming { get; private set; }
         public bool ThirdPerson { get; private set; }
         public Vector3 Velocity => _vel;
@@ -32,7 +36,10 @@ namespace FF
         public int Seq => _seq;
         bool Has(Power p) => Game.HasPower(p);
         public float ReloadUntil;
-        float _nextFire, _recoil, _fovNow, _eyeH = 1.64f, _bobT, _stepT;
+        float _nextFire, _recoil, _fovNow, _low, _lean, _bobT, _stepT;
+        /// <summary>Alleen voor HoudingTest: houding zonder toetsen.</summary>
+        public int? TestStance; public float TestLean;
+        int _wantStance;          // met een tik gekozen houding (blijft staan)
         bool _triggerWasDown;
         int _seq;
         Vector3 _vel;
@@ -84,6 +91,8 @@ namespace FF
                 if (t.name == "Monding") { _rigFlash = WeaponModels.MuzzleFlash(t); break; }
         }
 
+        public void SetThirdPerson(bool on) { ThirdPerson = on; ApplyView(); }
+
         public void Teleport(Vector3 pos, float yaw)
         {
             Cc.enabled = false;
@@ -115,22 +124,26 @@ namespace FF
             float zoomFactor = Aiming ? def.ZoomFov / Settings.Fov : 1f;
             var look = GameInput.Look(dt, zoomFactor);
             _sway = Vector2.Lerp(_sway, look, 1f - Mathf.Exp(-12f * dt));
+            float yawBefore = Yaw;
             Yaw += look.x;
-            Pitch = Mathf.Clamp(Pitch - look.y, -85f, 85f);
+            // Liggend kun je minder ver omhoog en omlaag kijken
+            float lying = Mathf.Clamp01(_low - 1f);
+            Pitch = Mathf.Clamp(Pitch - look.y, Mathf.Lerp(-85f, -45f, lying), Mathf.Lerp(85f, 30f, lying));
             // terugslag zakt langzaam terug
             float back = Mathf.Min(_recoil, dt * 8f);
             _recoil -= back;
             Pitch += back * 0.6f;
 
             // Lopen
-            Crouching = GameInput.CrouchHeld;
             var input = GameInput.Move;
-            bool sprint = GameInput.SprintHeld && input.y > 0.3f && !Crouching && !Aiming;
-            float speed = Crouching ? CrouchSpeed : Aiming ? AimSpeed : sprint ? SprintSpeed : WalkSpeed;
+            bool grounded = Cc.isGrounded;
+            bool jump = UpdateStance(input, grounded, yawBefore, dt);
+            bool sprint = GameInput.SprintHeld && input.y > 0.3f && Stance == 0 && !Aiming;
+            UpdateLean(sprint, dt);
+            float speed = Lying ? ProneSpeed : Crouching ? CrouchSpeed : Aiming || Mathf.Abs(_lean) > 0.3f ? AimSpeed : sprint ? SprintSpeed : WalkSpeed;
             bool arena = Modes.Arena;
             if (arena) sprint = false;
             var wish = Quaternion.Euler(0, Yaw, 0) * new Vector3(input.x, 0, input.y) * speed;
-            bool grounded = Cc.isGrounded;
             Vector3 flat;
             if (arena) flat = MoveArena(input, grounded, dt);
             else
@@ -140,11 +153,9 @@ namespace FF
             flat = Vector3.MoveTowards(flat, wish, accel * speed * dt);
             _vel.x = flat.x; _vel.z = flat.z;
             if (grounded && _vel.y < 0) _vel.y = -2f;
-            if (grounded && GameInput.JumpPressed && !Crouching) _vel.y = JumpSpeed;
+            if (jump) { _vel.y = JumpSpeed; Sfx.Play(Sfx.Jump, transform.position, 0.3f); }
             _vel.y -= Gravity * dt;
             }
-            Cc.height = Crouching ? 1.25f : 1.8f;
-            Cc.center = new Vector3(0, Cc.height / 2f, 0);
             var hitSide = Cc.Move(_vel * dt);
             if (arena)
             {
@@ -155,7 +166,7 @@ namespace FF
             transform.rotation = Quaternion.Euler(0, Yaw, 0);
 
             // Voetstappen
-            if (grounded && flat.magnitude > 2.5f && !Crouching)
+            if (grounded && flat.magnitude > 2.5f && Stance == 0)
             {
                 _stepT += dt * flat.magnitude;
                 if (_stepT > 2.2f) { _stepT = 0; Sfx.Play(Sfx.Step, transform.position, 0.35f); }
@@ -186,8 +197,94 @@ namespace FF
             }
 
             // Lichaam
-            Rig.Pitch = Pitch; Rig.Crouch = Crouching; Rig.Aiming = Aiming; Rig.Alive = true;
+            Rig.Pitch = Pitch; Rig.Low = _low; Rig.Lean = _lean; Rig.Aiming = Aiming; Rig.Alive = true;
             Rig.Velocity = _vel;
+        }
+
+        // ------------------------------------------------------------ houding
+
+        static int BlockMask => ~((1 << 2) | (1 << MapKit.LayerTier2));
+
+        /// <summary>
+        /// Staan, hurken of liggen. Geeft true als er nu gesprongen wordt: springen vanuit
+        /// hurken of liggen betekent eerst opstaan.
+        /// </summary>
+        bool UpdateStance(Vector2 input, bool grounded, float yawBefore, float dt)
+        {
+            bool arena = Modes.Arena, jump = false;
+            int want;
+            if (arena) want = GameInput.CrouchHeld ? 1 : 0;
+            else
+            {
+                bool held = GameInput.CrouchKeyHeld;
+                if (GameInput.PronePressed) _wantStance = _wantStance == 2 ? 0 : grounded && HasLegRoom() ? 2 : _wantStance;
+                else if (GameInput.CrouchTapped) _wantStance = _wantStance == 1 ? 0 : 1;
+                else if (held && _wantStance == 2) _wantStance = 0;          // van liggen naar hurken
+                if (_wantStance == 1 && GameInput.SprintHeld && input.y > 0.3f) _wantStance = 0;
+                if (GameInput.JumpPressed && !held)
+                {
+                    if (_wantStance > 0) _wantStance = 0;
+                    else jump = grounded && Stance == 0;
+                }
+                if (TestStance.HasValue) { _wantStance = TestStance.Value; jump = false; }
+                want = _wantStance == 0 && held ? 1 : _wantStance;
+            }
+            // Omhoog kan alleen als er boven je ruimte is
+            while (want < Stance && !HeadRoom(HeightOf(want))) want++;
+            Stance = want;
+            // Naar en van liggen duurt langer dan hurken
+            float speed = arena ? 8f : _low > 1f || Stance == 2 ? 2.2f : 5f;
+            _low = Mathf.MoveTowards(_low, Stance, speed * dt);
+            Cc.stepOffset = Lying ? 0.2f : 0.35f;
+            Cc.height = HeightOf(Stance);
+            Cc.center = new Vector3(0, Cc.height / 2f, 0);
+
+            // Liggend: benen niet door een muur laten steken. Eerst naar voren schuiven, en
+            // als dat niet kan niet verder draaien.
+            if (Lying)
+            {
+                float short_ = BodyPose.ProneBehind - RoomBehind(Yaw);
+                if (short_ > 0.02f)
+                {
+                    Cc.Move(Quaternion.Euler(0, Yaw, 0) * Vector3.forward * Mathf.Min(short_, 3f * dt));
+                    float now = RoomBehind(Yaw);
+                    if (now < BodyPose.ProneBehind - 0.15f && now < RoomBehind(yawBefore)) Yaw = yawBefore;
+                }
+            }
+            return jump;
+        }
+
+        static float HeightOf(int stance) => stance == 2 ? BodyPose.ProneHeight : stance == 1 ? BodyPose.CrouchHeight : BodyPose.StandHeight;
+
+        bool HeadRoom(float height)
+        {
+            const float r = 0.27f, from = 0.35f;
+            return !Physics.SphereCast(transform.position + Vector3.up * from, r, Vector3.up, out _, height - from - r, BlockMask, QueryTriggerInteraction.Ignore);
+        }
+
+        float RoomAlong(Vector3 dir, float max)
+        {
+            const float r = 0.18f;
+            return Physics.SphereCast(transform.position + Vector3.up * 0.4f, r, dir, out var hit, max - r, BlockMask, QueryTriggerInteraction.Ignore) ? hit.distance + r : max;
+        }
+
+        public float RoomBehind(float yaw) => RoomAlong(Quaternion.Euler(0, yaw, 0) * Vector3.back, BodyPose.ProneBehind);
+
+        /// <summary>Past je lichaam hier languit, eventueel na een stukje naar voren schuiven?</summary>
+        bool HasLegRoom() => RoomBehind(Yaw) + RoomAlong(Quaternion.Euler(0, Yaw, 0) * Vector3.forward, 2f) - 0.36f >= BodyPose.ProneBehind;
+
+        /// <summary>Om een hoek kijken. Zit er een muur naast je, dan leun je maar zo ver als past.</summary>
+        void UpdateLean(bool sprint, float dt)
+        {
+            float want = Modes.Arena || sprint || Stance == 2 || !Cc.isGrounded ? 0f : TestStance.HasValue ? TestLean : GameInput.Lean;
+            if (want != 0f)
+            {
+                const float r = 0.16f;
+                var side = Quaternion.Euler(0, Yaw, 0) * new Vector3(Mathf.Sign(want), 0, 0);
+                if (Physics.SphereCast(Body.EyeUpright(transform.position), r, side, out var hit, BodyPose.LeanSide, BlockMask, QueryTriggerInteraction.Ignore))
+                    want *= Mathf.Clamp01((hit.distance - 0.02f) / BodyPose.LeanSide);
+            }
+            _lean = Mathf.MoveTowards(_lean, want, dt * 5f);
         }
 
         // ------------------------------------------------------------ Overdrive
@@ -325,7 +422,8 @@ namespace FF
             {
                 spread += Mathf.Clamp01(moveSpeed / 6f) * (Aiming ? 0.6f : 1.6f);
                 if (!grounded) spread += 3f;
-                if (Crouching) spread *= 0.7f;
+                if (Lying) spread *= 0.5f;
+                else if (Crouching) spread *= 0.7f;
             }
             else if (WeaponId == "shotgun") spread = 0f;   // hagel wordt hieronder verdeeld, zelfde als op de server
             dir = Quaternion.AngleAxis(Random.Range(0f, 360f), dir) * Quaternion.AngleAxis(Random.Range(0f, spread * 0.5f), Vector3.Cross(dir, Vector3.up).normalized) * dir;
@@ -355,8 +453,9 @@ namespace FF
                 if (hit.collider != null) Fx.Impact(hit.point, hit.normal);
             }
             Sfx.Play(Sfx.Shot(WeaponId), eye, 0.9f);
-            _recoil += def.Kick * Mathf.Rad2Deg * (Aiming ? 0.6f : 1f);
-            Pitch -= def.Kick * Mathf.Rad2Deg * (Aiming ? 0.6f : 1f);
+            float kick = def.Kick * Mathf.Rad2Deg * (Aiming ? 0.6f : 1f) * (Lying ? 0.6f : 1f);   // liggend steunt het wapen op de grond
+            _recoil += kick;
+            Pitch -= kick;
             Yaw += Random.Range(-0.25f, 0.25f) * def.Kick * Mathf.Rad2Deg;
         }
 
@@ -365,26 +464,30 @@ namespace FF
             get { var f = ThirdPerson ? _rigFlash : _vmFlash; return f != null ? f.transform.position : EyePosition; }
         }
 
-        public Vector3 EyePosition => transform.position + Vector3.up * _eyeH;
+        public Vector3 EyePosition => Body.Eye(transform.position);
 
         void LateUpdate()
         {
             float dt = Time.deltaTime;
-            _eyeH = Mathf.MoveTowards(_eyeH, ServerGame.EyeHeight(Crouching), dt * 3f);
             var def = Weapons.Get(WeaponId);
             var rot = Quaternion.Euler(Pitch, Yaw, 0);
             Vector3 eye = EyePosition;
+            float lean = Body.LeanNow;
 
             if (ThirdPerson)
             {
-                Vector3 want = eye + rot * ThirdOffset;
+                // Naar links leunen: camera over de linkerschouder, anders zie je de muur
+                var offset = ThirdOffset;
+                offset.x *= 1f + 2f * Mathf.Min(0f, lean);
+                offset.y += 0.35f * Mathf.Clamp01(_low - 1f);
+                Vector3 want = eye + rot * offset;
                 Vector3 dirTo = want - eye;
                 int mask = ~((1 << 2) | (1 << MapKit.LayerTier2));
                 if (Physics.SphereCast(eye, 0.2f, dirTo.normalized, out var hit, dirTo.magnitude, mask, QueryTriggerInteraction.Ignore))
                     want = eye + dirTo.normalized * Mathf.Max(0.2f, hit.distance - 0.05f);
                 _cam.transform.SetPositionAndRotation(want, rot);
             }
-            else _cam.transform.SetPositionAndRotation(eye, rot);
+            else _cam.transform.SetPositionAndRotation(eye, rot * Quaternion.Euler(0, 0, -BodyPose.LeanRoll * lean));
 
             bool scope = Aiming && WeaponId == "sniper" && !ThirdPerson;
             float targetFov = Aiming ? def.ZoomFov : Settings.Fov;

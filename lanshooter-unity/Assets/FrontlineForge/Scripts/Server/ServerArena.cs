@@ -491,7 +491,7 @@ namespace FF
                 foreach (var o in Players.Values)
                 {
                     if (o.Id == r.Owner || !o.Alive) continue;
-                    if (RayHitsPlayer(r.Pos, dir, o.Pos, o.Crouch, out float t, out _) && t <= step) { step = t; direct = o; boom = true; }
+                    if (o.Body.RayHits(r.Pos, dir, o.Pos, out float t, out _) && t <= step) { step = t; direct = o; boom = true; }
                 }
                 r.Pos += dir * step;
                 if (!boom) continue;
@@ -508,7 +508,7 @@ namespace FF
             foreach (var o in Players.Values.ToList())
             {
                 if (!o.Alive) continue;
-                float top = o.Crouch ? 1.1f : 1.6f;
+                float top = Mathf.Lerp(1.6f, 1.1f, o.Low);
                 var near = o.Pos + Vector3.up * Mathf.Clamp(r.Pos.y - o.Pos.y, 0.1f, top);
                 float dist = Mathf.Max(0, Vector3.Distance(near, r.Pos) - 0.3f);
                 if (o == direct) dist = 0;

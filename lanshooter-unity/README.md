@@ -58,7 +58,10 @@ Besturing
 |---|---|---|
 | Lopen / kijken | WASD / muis | linker- / rechterstick |
 | Schieten / richten | links / rechts | RT / LT (R2 / L2) |
-| Springen / hurken | spatie / Ctrl of C | A / B (kruis / rondje) |
+| Springen | spatie | A (kruis) |
+| Hurken | Ctrl of C vasthouden | B (rondje) tikken |
+| Liggen | Z | B (rondje) even vasthouden |
+| Om een muur kijken (leunen) | Q links, E rechts | LB / RB (L1 / R1) |
 | Sprinten | Shift | L3 |
 | Herladen | R | X (vierkant) |
 | 1e / 3e persoon | V | Y (driehoek) of d-pad omhoog |
@@ -67,6 +70,10 @@ Besturing
 | Team en wapen | B | via Menu / Options |
 | Menu | Esc | Menu / Options |
 | Spectator: volgende speler / vrije camera | klik / spatie | RB / A |
+
+Springen terwijl je hurkt of ligt betekent: opstaan. Liggend en gehurkt schiet je
+nauwkeuriger. Liggen en leunen werken alleen in Team Deathmatch; in Overdrive wisselen
+Q/E en LB/RB van wapen.
 
 De minimap staat standaard rechtsboven. In **Instellingen** kies je de hoek
 (of zet je hem uit), de grootte en of hij meedraait met je kijkrichting.

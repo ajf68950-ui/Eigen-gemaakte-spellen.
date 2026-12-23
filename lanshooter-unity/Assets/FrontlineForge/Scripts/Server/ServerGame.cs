@@ -26,11 +26,13 @@ namespace FF
         {
             public ulong Id; public string Name; public int Team = Msg.TeamNone; public string Weapon = Weapons.Default;
             public string Character = ""; public bool Bot;
-            public int Hp; public bool Alive; public Vector3 Pos; public float Yaw, Pitch; public bool Crouch, Aim;
+            public int Hp; public bool Alive; public Vector3 Pos; public float Yaw, Pitch; public bool Aim;
+            public float Low, Lean;   // houding, zie BodyPose
+            public BodyPose Body => new BodyPose(Low, Lean, Yaw);
             public int Mag, Reserve; public float NextFire, ReloadEnd = -1, RespawnAt = -1, SpawnTime;
             public bool ChoseWeapon;
             public int Kills, Deaths, Headshots, DmgDealt, DmgTaken;
-            public readonly List<(float t, Vector3 p, bool c)> History = new List<(float, Vector3, bool)>();
+            public readonly List<(float t, Vector3 p, BodyPose b)> History = new List<(float, Vector3, BodyPose)>();
             public BotBrain Brain;
             public float LastStateTime;
             public readonly ArenaState A = new ArenaState();   // alleen Overdrive
@@ -234,6 +236,7 @@ namespace FF
             var pos = r.V3();
             float yaw = r.Angle(), pitch = r.Angle();
             int flags = r.U8();
+            var body = r.Body(yaw);
             if (!p.Alive || _roundOver) return;
             float dt = Mathf.Max(Now - p.LastStateTime, 0.02f);
             p.LastStateTime = Now;
@@ -244,7 +247,9 @@ namespace FF
                 return;
             }
             p.Pos = pos; p.Yaw = yaw; p.Pitch = Mathf.Clamp(pitch, -89f, 89f);
-            p.Crouch = (flags & 1) != 0; p.Aim = (flags & 2) != 0;
+            p.Aim = (flags & 1) != 0;
+            p.Low = Arena ? Mathf.Min(body.Low, BodyPose.Crouched) : body.Low;   // Overdrive kent geen liggen en leunen
+            p.Lean = Arena ? 0f : body.Lean;
             if (p.Pos.y < Map.KillY) Kill(p, null, "", false);
         }
 
@@ -342,7 +347,7 @@ namespace FF
             var def = Weapons.Get(p.Weapon);
             p.Alive = true; p.Hp = Weapons.MaxHealth;
             p.Mag = def.Mag; p.Reserve = Arena ? 0 : def.Reserve; p.ReloadEnd = -1; p.RespawnAt = -1;
-            p.Pos = best.pos; p.Yaw = best.yaw; p.Pitch = 0; p.SpawnTime = Now; p.LastStateTime = Now;
+            p.Pos = best.pos; p.Yaw = best.yaw; p.Pitch = 0; p.Low = p.Lean = 0; p.SpawnTime = Now; p.LastStateTime = Now;
             p.History.Clear();
             if (p.Bot) p.Brain = new BotBrain { Target = p.Pos, NextThink = Now + Random.Range(0.3f, 1.2f) };
             SendSpawn(p, p.Pos, p.Yaw);
@@ -371,8 +376,7 @@ namespace FF
             SendAmmo(p);
         }
 
-        public static float EyeHeight(bool crouch) => crouch ? 1.22f : 1.64f;
-        Vector3 EyePos(SPlayer p) => p.Pos + Vector3.up * EyeHeight(p.Crouch);
+        static Vector3 EyePos(SPlayer p) => p.Body.Eye(p.Pos);
 
         void Fire(SPlayer p, Vector3 origin, Vector3 dir, int seq)
         {
@@ -416,8 +420,8 @@ namespace FF
             foreach (var o in Players.Values)
             {
                 if (!o.Alive || !Hostile(p, o)) continue;
-                var (pos, crouch) = PositionAt(o, when);
-                if (RayHitsPlayer(origin, dir, pos, crouch, out float t, out bool head) && t < best)
+                var (pos, body) = PositionAt(o, when);
+                if (body.RayHits(origin, dir, pos, out float t, out bool head) && t < best)
                 {
                     best = t; victim = o; headshot = head;
                 }
@@ -426,67 +430,20 @@ namespace FF
             return victim;
         }
 
-        (Vector3, bool) PositionAt(SPlayer o, float when)
+        (Vector3, BodyPose) PositionAt(SPlayer o, float when)
         {
             var h = o.History;
-            if (h.Count == 0 || o.Bot) return (o.Pos, o.Crouch);
-            if (when >= h[h.Count - 1].t) return (o.Pos, o.Crouch);
+            if (h.Count == 0 || o.Bot) return (o.Pos, o.Body);
+            if (when >= h[h.Count - 1].t) return (o.Pos, o.Body);
             for (int i = h.Count - 1; i > 0; i--)
             {
                 if (h[i - 1].t <= when)
                 {
                     float f = Mathf.InverseLerp(h[i - 1].t, h[i].t, when);
-                    return (Vector3.Lerp(h[i - 1].p, h[i].p, f), h[i].c);
+                    return (Vector3.Lerp(h[i - 1].p, h[i].p, f), BodyPose.Lerp(h[i - 1].b, h[i].b, f));
                 }
             }
-            return (h[0].p, h[0].c);
-        }
-
-        /// <summary>Lijf = capsule, hoofd = bol. Zelfde maten als het karaktermodel.</summary>
-        public static bool RayHitsPlayer(Vector3 o, Vector3 d, Vector3 feet, bool crouch, out float t, out bool head)
-        {
-            t = float.MaxValue; head = false;
-            float headY = crouch ? 1.3f : 1.68f;
-            float bodyTop = crouch ? 1.02f : 1.38f;
-            float th = RaySphere(o, d, feet + Vector3.up * headY, 0.17f);
-            float tb = RayCapsule(o, d, feet + Vector3.up * 0.25f, feet + Vector3.up * bodyTop, 0.32f);
-            if (th >= 0 && (tb < 0 || th <= tb)) { t = th; head = true; return true; }
-            if (tb >= 0)
-            {
-                t = tb;
-                float y = (o + d * tb).y - feet.y;
-                head = y > (crouch ? Weapons.CrouchHeadHeight : Weapons.HeadHeight);
-                return true;
-            }
-            return false;
-        }
-
-        static float RaySphere(Vector3 ro, Vector3 rd, Vector3 c, float r)
-        {
-            var oc = ro - c;
-            float b = Vector3.Dot(oc, rd), cc = Vector3.Dot(oc, oc) - r * r, h = b * b - cc;
-            if (h < 0) return -1;
-            float t = -b - Mathf.Sqrt(h);
-            return t >= 0 ? t : -1;
-        }
-
-        static float RayCapsule(Vector3 ro, Vector3 rd, Vector3 pa, Vector3 pb, float r)
-        {
-            Vector3 ba = pb - pa, oa = ro - pa;
-            float baba = Vector3.Dot(ba, ba), bard = Vector3.Dot(ba, rd), baoa = Vector3.Dot(ba, oa);
-            float rdoa = Vector3.Dot(rd, oa), oaoa = Vector3.Dot(oa, oa);
-            float a = baba - bard * bard, b = baba * rdoa - baoa * bard, c = baba * oaoa - baoa * baoa - r * r * baba;
-            float h = b * b - a * c;
-            if (h >= 0f && Mathf.Abs(a) > 1e-6f)
-            {
-                float t = (-b - Mathf.Sqrt(h)) / a;
-                float y = baoa + t * bard;
-                if (y > 0f && y < baba) return t >= 0 ? t : -1;
-                Vector3 oc = y <= 0f ? oa : ro - pb;
-                b = Vector3.Dot(rd, oc); c = Vector3.Dot(oc, oc) - r * r; h = b * b - c;
-                if (h > 0f) { t = -b - Mathf.Sqrt(h); return t >= 0 ? t : -1; }
-            }
-            return -1;
+            return (h[0].p, h[0].b);
         }
 
         void Damage(SPlayer victim, SPlayer attacker, int dmg, bool headshot, string weapon)
@@ -592,7 +549,7 @@ namespace FF
                 if (!p.Alive && p.RespawnAt > 0 && now >= p.RespawnAt && !_roundOver && p.Team >= 0) Spawn(p);
                 if (p.Alive)
                 {
-                    p.History.Add((now, p.Pos, p.Crouch));
+                    p.History.Add((now, p.Pos, p.Body));
                     while (p.History.Count > 0 && p.History[0].t < now - HistoryTime) p.History.RemoveAt(0);
                 }
             }
@@ -618,8 +575,8 @@ namespace FF
             w.U8(list.Count);
             foreach (var p in list)
             {
-                int flags = (p.Alive ? 1 : 0) | (p.Crouch ? 2 : 0) | (p.Aim ? 4 : 0);
-                w.U64(p.Id).V3(p.Pos).Angle(p.Yaw).Angle(p.Pitch).U8(flags).U8(p.Hp).U8(PowerFlags(p));
+                int flags = (p.Alive ? 1 : 0) | (p.Aim ? 2 : 0);
+                w.U64(p.Id).V3(p.Pos).Angle(p.Yaw).Angle(p.Pitch).U8(flags).U8(p.Hp).U8(PowerFlags(p)).Body(p.Body);
             }
             Net.I.SendToAll(w, false);
         }

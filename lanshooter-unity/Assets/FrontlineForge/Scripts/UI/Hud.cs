@@ -85,6 +85,7 @@ namespace FF
             UiKit.Panel(hp, new Color(0, 0, 0, 0.35f));
             UiKit.VList(hp, 4, 12);
             _health = UiKit.Label(hp, "100", 44, TextAnchor.MiddleLeft, UiKit.TextColor, FontStyle.Bold);
+            _health.supportRichText = true;
             _healthBar = UiKit.Bar(hp, 1f, new Color(0.85f, 0.85f, 0.8f), 10);
 
             // Munitie (rechtsonder)
@@ -206,7 +207,7 @@ namespace FF
             bool alive = p != null;
             var def = Weapons.Get(alive ? p.WeaponId : _g.WantedWeapon);
 
-            _health.text = alive ? _g.Hp.ToString() : "-";
+            _health.text = !alive ? "-" : _g.Hp + (p.Lying ? "  <size=22>Liggend</size>" : p.Crouching ? "  <size=22>Gehurkt</size>" : "");
             _healthBar.rectTransform.anchorMax = new Vector2(alive ? _g.Hp / 100f : 0f, 1);
             _healthBar.color = _g.Hp > 30 ? new Color(0.85f, 0.85f, 0.8f) : new Color(0.9f, 0.25f, 0.2f);
             bool arena = Modes.Arena;
