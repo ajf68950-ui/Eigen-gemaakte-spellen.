@@ -143,12 +143,22 @@ namespace FF
             }, 60);
             desc = UiKit.Label(_panel, MapRegistry.DescriptionOf(MapRegistry.Ids[mapIdx]), 20, TextAnchor.UpperLeft, UiKit.Muted);
             desc.GetComponent<LayoutElement>().preferredHeight = 60;
+            int modeIdx = Mathf.Max(0, Array.IndexOf(Modes.Ids, Settings.LastMode));
+            Text modeDesc = null;
+            UiKit.Stepper(_panel, "Modus", () => Modes.NameOf(Modes.Ids[modeIdx]), d =>
+            {
+                modeIdx = (modeIdx + d + Modes.Ids.Length) % Modes.Ids.Length;
+                if (modeDesc != null) modeDesc.text = Modes.DescriptionOf(Modes.Ids[modeIdx]);
+            }, 60);
+            modeDesc = UiKit.Label(_panel, Modes.DescriptionOf(Modes.Ids[modeIdx]), 20, TextAnchor.UpperLeft, UiKit.Muted);
+            modeDesc.GetComponent<LayoutElement>().preferredHeight = 56;
             UiKit.Stepper(_panel, "Bots", () => Settings.SoloBots.ToString(), d => Settings.SoloBots += d, 60);
             var start = UiKit.Button(_panel, "Start", () =>
             {
                 Settings.LastMap = MapRegistry.Ids[mapIdx];
+                Settings.LastMode = Modes.Ids[modeIdx];
                 Settings.Save();
-                App.I.StartSolo(MapRegistry.Ids[mapIdx], Settings.SoloBots);
+                App.I.StartSolo(MapRegistry.Ids[mapIdx], Settings.SoloBots, Modes.Ids[modeIdx]);
             }, 70, 32);
             UiKit.Label(_panel, $"Je bent zelf de server. Vrienden kunnen meedoen via Multiplayer op {LocalIp()} (poort {Msg.DefaultPort}).", 20, TextAnchor.UpperLeft, UiKit.Muted)
                 .GetComponent<LayoutElement>().preferredHeight = 56;

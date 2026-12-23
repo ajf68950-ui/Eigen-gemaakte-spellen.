@@ -40,6 +40,15 @@ namespace FF
         public float RoundTimeLeft { get; private set; } = -1;
         public int Winner { get; private set; } = -1;
         public int ScoreLimit { get; private set; }
+        public ulong WinnerId { get; private set; } = ulong.MaxValue;   // Overdrive
+
+        // Overdrive
+        public int Armor { get; private set; }
+        public ArenaView World3D { get; private set; }
+        readonly float[] _powerUntil = new float[(int)Power.Count];
+        public float PowerLeft(Power p) => Mathf.Max(0, _powerUntil[(int)p] - Time.time);
+        public bool HasPower(Power p) => Modes.Arena && PowerLeft(p) > 0;
+        PowerAura _myAura;
         float _roundSyncAt;
 
         // Dood / spectator
@@ -75,6 +84,7 @@ namespace FF
             Cam.backgroundColor = new Color(0.55f, 0.62f, 0.7f);
             camGo.AddComponent<AudioListener>();
             GraphicsQuality.ApplyCamera(Cam);
+            World3D = new GameObject("Overdrive").AddComponent<ArenaView>();
             Hud = Hud.Create(this);
             Hud.ShowStatus("Verbinden...");
         }
@@ -98,6 +108,7 @@ namespace FF
             foreach (var a in Avatars.Values) if (a != null) Destroy(a.gameObject);
             if (Player != null) Destroy(Player.gameObject);
             if (Hud != null) Destroy(Hud.gameObject);
+            if (World3D != null) { World3D.Clear(); Destroy(World3D.gameObject); }
         }
 
         void OnDisconnected(string reason)
@@ -151,11 +162,46 @@ namespace FF
                 }
                 case Msg.SRound:
                 {
-                    bool over = r.B(); float left = r.F(); TeamScores[0] = r.I(); TeamScores[1] = r.I(); Winner = r.S8(); ScoreLimit = r.I();
+                    bool over = r.B(); float left = r.F(); TeamScores[0] = r.I(); TeamScores[1] = r.I(); Winner = r.S8(); ScoreLimit = r.I(); WinnerId = r.U64();
                     if (over && !RoundOver) Hud.RoundEnded();
                     RoundOver = over; RoundTimeLeft = left; _roundSyncAt = Time.time;
                     break;
                 }
+                case Msg.SItems: World3D.ReadAll(r); break;
+                case Msg.SItem: World3D.Read(r); break;
+                case Msg.SItemGone: World3D.Remove(r.I()); break;
+                case Msg.SArena: OnArena(r); break;
+                case Msg.SPellets:
+                {
+                    ulong who = r.U64(); var from = r.V3(); var ends = new Vector3[r.U8()];
+                    for (int i = 0; i < ends.Length; i++) ends[i] = r.V3();
+                    if (Avatars.TryGetValue(who, out var a) && a != null) a.ShowPellets(from, ends);
+                    break;
+                }
+                case Msg.SRocket:
+                {
+                    int id = r.I(); ulong who = r.U64(); var pos = r.V3(); var vel = r.V3();
+                    Vector3? muzzle = null;
+                    if (who == MyId) { if (Player != null) muzzle = Player.MuzzlePosition; }
+                    else if (Avatars.TryGetValue(who, out var a) && a != null)
+                    {
+                        muzzle = a.Muzzle; a.ShowRocketFlash();
+                        Sfx.Play(Sfx.Shot("rocket"), pos, 1f);
+                    }
+                    World3D.AddRocket(id, pos, vel, muzzle);
+                    break;
+                }
+                case Msg.SBoom: { int id = r.I(); World3D.Boom(id, r.V3()); break; }
+                case Msg.SPush: if (Player != null) Player.Push(r.V3()); break;
+                case Msg.SPickup:
+                {
+                    var kind = (ItemKind)r.U8(); var def = Items.Get(kind);
+                    Sfx.Play2D(def.Weapon != null ? Sfx.TakeWeapon : Sfx.Take, 0.5f);
+                    if (def.Weapon != null && Player != null) Player.PickedWeapon(def.Weapon);
+                    if (!Items.IsPower(kind)) Hud.PickedUp(def);
+                    break;
+                }
+                case Msg.SAnnounce: OnAnnounce(r); break;
                 case Msg.SText: Hud.Message(r.Str()); break;
                 case Msg.STeamReply:
                 {
@@ -163,7 +209,7 @@ namespace FF
                     if (ok)
                     {
                         MyTeam = team;
-                        if (team >= 0) Hud.OpenWeaponSelect();
+                        if (team >= 0) { if (Modes.Arena) Hud.ClosePreMatch(); else Hud.OpenWeaponSelect(); }
                         else { Hud.ClosePreMatch(); KillLocalPlayer(); }
                     }
                     if (msg != "") Hud.Message(msg);
@@ -182,6 +228,9 @@ namespace FF
         {
             MyId = r.U64(); MapId = r.Str(); ServerName = r.Str();
             TeamNames[0] = r.Str(); TeamNames[1] = r.Str(); r.U8();
+            Modes.Current = r.Str();
+            World3D.Clear();
+            Armor = 0; System.Array.Clear(_powerUntil, 0, _powerUntil.Length);
             Hud.ShowStatus("Map laden...");
             KillLocalPlayer();
             foreach (var a in Avatars.Values) if (a != null) Destroy(a.gameObject);
@@ -252,9 +301,9 @@ namespace FF
             int n = r.U8();
             for (int i = 0; i < n; i++)
             {
-                ulong id = r.U64(); var pos = r.V3(); float yaw = r.Angle(), pitch = r.Angle(); int flags = r.U8(), hp = r.U8();
+                ulong id = r.U64(); var pos = r.V3(); float yaw = r.Angle(), pitch = r.Angle(); int flags = r.U8(), hp = r.U8(), power = r.U8();
                 if (id == MyId) { Hp = hp; continue; }
-                if (Avatars.TryGetValue(id, out var a) && a != null) a.Push(st, pos, yaw, pitch, flags, hp);
+                if (Avatars.TryGetValue(id, out var a) && a != null) a.Push(st, pos, yaw, pitch, flags, hp, power);
             }
         }
 
@@ -269,6 +318,32 @@ namespace FF
             else Player.Teleport(pos, yaw);
             Player.SetWeapon(weapon, mag, reserve);
             KilledBy = "";
+        }
+
+        void OnArena(PacketReader r)
+        {
+            Hp = r.U8(); Armor = r.U8(); int seq = r.I(); string weapon = r.Str();
+            for (int i = 0; i < _powerUntil.Length; i++) { float left = r.F(); _powerUntil[i] = left > 0 ? Time.time + left : 0; }
+            var ammo = new Dictionary<string, int>();
+            int n = r.U8();
+            for (int i = 0; i < n; i++) { string w = r.Str(); ammo[w] = r.I(); }
+            if (Player != null) Player.SetArena(ammo, weapon, seq);
+        }
+
+        void OnAnnounce(PacketReader r)
+        {
+            int sound = r.U8(); var def = Items.Get((ItemKind)r.U8()); ulong who = r.U64(); string text = r.Str();
+            if (sound == 2 && who == MyId) text = $"{def.Name}: {def.Info}";
+            Hud.Announce(sound, text, def.Color);
+            switch (sound)
+            {
+                case 1: Sfx.Play2D(Sfx.PowerReady, 0.6f); break;
+                case 2: Sfx.Play2D(Sfx.PowerTake, who == MyId ? 0.8f : 0.4f); break;
+                case 3: Sfx.Play2D(Sfx.Medal, 0.7f); break;
+                case 4: Sfx.Play2D(Sfx.Frag, 0.6f); break;
+                case 5: Sfx.Play2D(Sfx.LeadTaken, 0.7f); break;
+                case 6: Sfx.Play2D(Sfx.LeadLost, 0.6f); break;
+            }
         }
 
         void OnKill(PacketReader r)
@@ -296,6 +371,7 @@ namespace FF
             if (Player == null) return;
             _specPos = Cam.transform.position;
             _specYaw = Player.Yaw; _specPitch = Player.Pitch;
+            Armor = 0; System.Array.Clear(_powerUntil, 0, _powerUntil.Length);
             Destroy(Player.gameObject);
             Player = null;
         }
@@ -310,6 +386,7 @@ namespace FF
             Net.I.SendToServer(new PacketWriter(Msg.CLoadout).Str(weapon));
         }
         public void SendFire(int seq, Vector3 origin, Vector3 dir) => Net.I.SendToServer(new PacketWriter(Msg.CFire).I(seq).V3(origin).V3(dir));
+        public void SendWeapon(string weapon) => Net.I.SendToServer(new PacketWriter(Msg.CWeapon).Str(weapon));
         public void SendReload() => Net.I.SendToServer(new PacketWriter(Msg.CReload));
         public void SendAdmin(string cmd, string a, string b) =>
             Net.I.SendToServer(new PacketWriter(Msg.CAdmin).Str(AdminPassword ?? "").Str(cmd).Str(a ?? "").Str(b ?? ""));
@@ -342,6 +419,19 @@ namespace FF
 
             if (RoundTimeLeft > 0) RoundTimeLeft = Mathf.Max(0, RoundTimeLeft - Time.deltaTime);
 
+            if (Modes.Arena && Player != null)
+            {
+                int flags = 0;
+                for (int i = 0; i < _powerUntil.Length; i++)
+                {
+                    if (_powerUntil[i] <= 0) continue;
+                    if (Time.time < _powerUntil[i]) flags |= 1 << i;
+                    else { _powerUntil[i] = 0; Sfx.Play2D(Sfx.PowerEnd, 0.6f); }
+                }
+                if (_myAura == null && flags != 0) _myAura = Player.gameObject.AddComponent<PowerAura>();
+                if (_myAura != null) _myAura.Set(flags, Player.ThirdPerson);
+            }
+
             float renderTime = ServerTime - Avatar.InterpDelay;
             foreach (var a in Avatars.Values) if (a != null) a.Tick(renderTime);
 
@@ -365,7 +455,7 @@ namespace FF
             float dt = Time.deltaTime;
             var targets = new List<Avatar>();
             foreach (var a in Avatars.Values)
-                if (a != null && a.Alive && (MyTeam < 0 || a.Team == MyTeam || MyTeam == Msg.TeamNone)) targets.Add(a);
+                if (a != null && a.Alive && (Modes.Arena || MyTeam < 0 || a.Team == MyTeam || MyTeam == Msg.TeamNone)) targets.Add(a);
             targets.Sort((x, y) => x.Id.CompareTo(y.Id));
 
             if (GameInput.FreeCamPressed) _freeCam = !_freeCam;

@@ -15,6 +15,8 @@ namespace FF
     /// A/kruis springen, B/rondje hurken, X/vierkant herladen, L3 sprinten,
     /// Y/driehoek of d-pad omhoog 1e/3e persoon, d-pad omlaag kaart, View/Share scorebord,
     /// Menu/Options pauze, LB/RB andere speler volgen (spectator).
+    /// Overdrive: 1-6, muiswiel of Q/E wisselt van wapen, op de controller LB/RB. Springknop
+    /// vasthouden = blijven springen.
     /// </summary>
     public static class GameInput
     {
@@ -80,6 +82,41 @@ namespace FF
         public static bool FireHeld => !Blocked && ((M != null && M.leftButton.isPressed) || (G != null && G.rightTrigger.ReadValue() > 0.4f));
         public static bool AimHeld => !Blocked && ((M != null && M.rightButton.isPressed) || (G != null && G.leftTrigger.ReadValue() > 0.4f));
         public static bool JumpPressed => !Blocked && ((K != null && K.spaceKey.wasPressedThisFrame) || (G != null && G.buttonSouth.wasPressedThisFrame));
+        public static bool JumpHeld => !Blocked && ((K != null && K.spaceKey.isPressed) || (G != null && G.buttonSouth.isPressed));
+
+        /// <summary>Overdrive: 1 t/m 6 = direct een wapen, anders 0.</summary>
+        public static int WeaponSlot
+        {
+            get
+            {
+                if (Blocked || K == null) return 0;
+                for (int i = 0; i < 6; i++) if (K[Key.Digit1 + i].wasPressedThisFrame || K[Key.Numpad1 + i].wasPressedThisFrame) return i + 1;
+                return 0;
+            }
+        }
+
+        /// <summary>Overdrive: volgend (+1) of vorig (-1) wapen. Muiswiel, Q/E, LB/RB of d-pad links/rechts.</summary>
+        public static int WeaponCycle
+        {
+            get
+            {
+                if (Blocked) return 0;
+                if (M != null)
+                {
+                    float w = M.scroll.ReadValue().y;
+                    if (w > 0.01f) return -1;
+                    if (w < -0.01f) return 1;
+                }
+                if (K != null) { if (K.eKey.wasPressedThisFrame) return 1; if (K.qKey.wasPressedThisFrame) return -1; }
+                if (G != null)
+                {
+                    if (G.rightShoulder.wasPressedThisFrame || G.dpad.right.wasPressedThisFrame || G.buttonWest.wasPressedThisFrame) return 1;
+                    if (G.leftShoulder.wasPressedThisFrame || G.dpad.left.wasPressedThisFrame) return -1;
+                }
+                return 0;
+            }
+        }
+
         public static bool CrouchHeld => !Blocked && ((K != null && (K.leftCtrlKey.isPressed || K.cKey.isPressed)) || (G != null && G.buttonEast.isPressed));
         public static bool SprintHeld => !Blocked && ((K != null && K.leftShiftKey.isPressed) || (G != null && G.leftStickButton.isPressed));
         public static bool ReloadPressed => !Blocked && ((K != null && K.rKey.wasPressedThisFrame) || (G != null && G.buttonWest.wasPressedThisFrame));

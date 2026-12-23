@@ -22,9 +22,11 @@ namespace FF
         public float Pitch { get; private set; }
         public Vector3 EyePosition => transform.position + Vector3.up * ServerGame.EyeHeight(_crouch);
 
-        struct Snap { public float T; public Vector3 Pos; public float Yaw, Pitch; public int Flags; public int Hp; }
+        struct Snap { public float T; public Vector3 Pos; public float Yaw, Pitch; public int Flags; public int Hp; public int Power; }
         readonly List<Snap> _buf = new List<Snap>();
         bool _crouch;
+        PowerAura _aura;
+        public Vector3? Muzzle => _flash != null ? _flash.transform.position : (Vector3?)null;
         string _character, _weapon;
         GameObject _flash;
         float _flashUntil;
@@ -64,14 +66,14 @@ namespace FF
             }
         }
 
-        public void Push(float serverTime, Vector3 pos, float yaw, float pitch, int flags, int hp)
+        public void Push(float serverTime, Vector3 pos, float yaw, float pitch, int flags, int hp, int power)
         {
             if (_buf.Count > 0 && serverTime <= _buf[_buf.Count - 1].T) return;
             bool wasAlive = _buf.Count > 0 && (_buf[_buf.Count - 1].Flags & 1) != 0;
             bool alive = (flags & 1) != 0;
             // Respawn: niet vanaf de oude plek laten "glijden"
             if (alive && !wasAlive) _buf.Clear();
-            _buf.Add(new Snap { T = serverTime, Pos = pos, Yaw = yaw, Pitch = pitch, Flags = flags, Hp = hp });
+            _buf.Add(new Snap { T = serverTime, Pos = pos, Yaw = yaw, Pitch = pitch, Flags = flags, Hp = hp, Power = power });
             if (_buf.Count > 30) _buf.RemoveAt(0);
             Hp = hp;
         }
@@ -104,7 +106,10 @@ namespace FF
             Rig.Pitch = Pitch;
             // Lang dood: verbergen
             bool longDead = !alive && _buf.Count > 0 && renderTime - LastAliveTime() > 4f;
-            Rig.gameObject.SetActive(!longDead);
+            bool ghost = alive && (b.Power & (1 << (int)Power.Ghost)) != 0;
+            Rig.gameObject.SetActive(!longDead && !ghost);
+            if (_aura == null && b.Power != 0) _aura = gameObject.AddComponent<PowerAura>();
+            if (_aura != null) _aura.Set(alive ? b.Power : 0, true);
             if (_flash != null && Time.time > _flashUntil) _flash.SetActive(false);
         }
 
@@ -112,6 +117,19 @@ namespace FF
         {
             for (int i = _buf.Count - 1; i >= 0; i--) if ((_buf[i].Flags & 1) != 0) return _buf[i].T;
             return -100f;
+        }
+
+        public void ShowPellets(Vector3 origin, Vector3[] ends)
+        {
+            Vector3 muzzle = _flash != null ? _flash.transform.position : origin;
+            if (_flash != null) { _flash.SetActive(true); _flashUntil = Time.time + 0.06f; }
+            Sfx.Play(Sfx.Shot("shotgun"), muzzle, 1f);
+            foreach (var e in ends) Fx.Tracer(muzzle, e);
+        }
+
+        public void ShowRocketFlash()
+        {
+            if (_flash != null) { _flash.SetActive(true); _flashUntil = Time.time + 0.06f; }
         }
 
         public void ShowShot(Vector3 origin, Vector3 end, string weapon, bool hitPlayer)

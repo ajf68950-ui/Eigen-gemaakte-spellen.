@@ -33,6 +33,7 @@ namespace FF
         bool _roundBoard;
         Text _adminStatus;
         MapView _map;
+        ArenaHud _arena;
 
         public bool AnyMenuOpen => _open != Menu.None;
         public bool MapOpen => _map != null && _map.BigOpen;
@@ -118,6 +119,7 @@ namespace FF
             _status = UiKit.Label(UiKit.Centered(_root, "Status", new Vector2(900, 80)), "", 36, TextAnchor.MiddleCenter, UiKit.Accent);
             ((RectTransform)_status.transform).anchorMin = Vector2.zero; ((RectTransform)_status.transform).anchorMax = Vector2.one;
 
+            _arena = new ArenaHud(_g, _hudLayer);
             _map = new MapView(_g, _hudLayer, UiKit.Fill(_root, "Kaart"));
 
             _scoreboard = UiKit.Centered(_root, "Scorebord", new Vector2(1500, 860));
@@ -174,6 +176,13 @@ namespace FF
             if (_feedItems.Count > 6) { Destroy(_feedItems[0].go); _feedItems.RemoveAt(0); }
         }
 
+        public void Announce(int sound, string text, Color color) => _arena.Announce(sound, text, color);
+        public void PickedUp(ItemDef def)
+        {
+            string plus = def.Weapon == null && def.Amount > 0 ? $"  +{def.Amount}" : "";
+            Message($"<color=#{ColorUtility.ToHtmlStringRGB(def.Color)}>{def.Name}{plus}</color>");
+        }
+
         public void HitMarker(bool head, bool killed)
         {
             _hitUntil = Time.time + (killed ? 0.4f : 0.18f);
@@ -200,7 +209,8 @@ namespace FF
             _health.text = alive ? _g.Hp.ToString() : "-";
             _healthBar.rectTransform.anchorMax = new Vector2(alive ? _g.Hp / 100f : 0f, 1);
             _healthBar.color = _g.Hp > 30 ? new Color(0.85f, 0.85f, 0.8f) : new Color(0.9f, 0.25f, 0.2f);
-            _ammo.text = alive ? $"{p.Mag} / {p.Reserve}" : "";
+            bool arena = Modes.Arena;
+            _ammo.text = !alive ? "" : !arena ? $"{p.Mag} / {p.Reserve}" : p.WeaponId == Weapons.ArenaStart ? "∞" : p.Mag.ToString();
             _weaponName.text = alive ? (p.ReloadUntil > 0 ? "Herladen..." : def.Name) : "";
             _health.transform.parent.gameObject.SetActive(alive);
             _ammo.transform.parent.gameObject.SetActive(alive);
@@ -208,8 +218,10 @@ namespace FF
             // Stand
             string c1 = ColorUtility.ToHtmlStringRGB(UiKit.Team1Color), c2 = ColorUtility.ToHtmlStringRGB(UiKit.Team2Color);
             _score.text = $"<color=#{c1}>{_g.TeamNames[0]}  {_g.TeamScores[0]}</color>   —   <color=#{c2}>{_g.TeamScores[1]}  {_g.TeamNames[1]}</color>";
+            if (arena) _score.text = ArenaHud.ScoreLine(_g);
+            _arena.Tick();
             float tl = _g.RoundTimeLeft;
-            _time.text = _g.RoundOver ? "Ronde voorbij" : tl < 0 ? "" : $"{(int)(tl / 60):00}:{(int)(tl % 60):00}" + (_g.ScoreLimit > 0 ? $"   ·   eerste tot {_g.ScoreLimit}" : "");
+            _time.text = _g.RoundOver ? "Ronde voorbij" : tl < 0 ? (arena ? "Volgende frag wint" : "") : $"{(int)(tl / 60):00}:{(int)(tl % 60):00}" + (_g.ScoreLimit > 0 ? $"   ·   eerste tot {_g.ScoreLimit}" : "");
 
             // Vizier en kijker
             bool scope = alive && p.Aiming && p.WeaponId == "sniper" && !p.ThirdPerson;
@@ -224,7 +236,7 @@ namespace FF
             _crosshair.gameObject.SetActive(alive && !scope && !(p.Aiming && !p.ThirdPerson && p.WeaponId != "sniper"));
             if (alive)
             {
-                float spread = (p.Aiming ? def.SpreadAim : def.SpreadHip) + new Vector3(p.Velocity.x, 0, p.Velocity.z).magnitude * 0.4f;
+                float spread = arena ? (p.WeaponId == "shotgun" ? def.SpreadHip : 0.5f) : (p.Aiming ? def.SpreadAim : def.SpreadHip) + new Vector3(p.Velocity.x, 0, p.Velocity.z).magnitude * 0.4f;
                 float gap = 6f + spread * 6f;
                 ((RectTransform)_crossBars[0].transform).anchoredPosition = new Vector2(0, gap + 6);
                 ((RectTransform)_crossBars[1].transform).anchoredPosition = new Vector2(0, -gap - 6);
@@ -250,7 +262,8 @@ namespace FF
             string center = "";
             if (_g.RoundOver)
             {
-                center = _g.Winner < 0 ? "Gelijkspel" : _g.MyTeam == _g.Winner ? "<color=#7CFC00>Gewonnen!</color>" :
+                if (arena) center = _g.WinnerId == ulong.MaxValue ? "Gelijkspel" : _g.WinnerId == _g.MyId ? "<color=#7CFC00>Gewonnen!</color>" : $"{_g.NameOf(_g.WinnerId)} wint";
+                else center = _g.Winner < 0 ? "Gelijkspel" : _g.MyTeam == _g.Winner ? "<color=#7CFC00>Gewonnen!</color>" :
                     _g.MyTeam >= 0 ? "<color=#FF6347>Verloren</color>" : $"{_g.TeamNames[_g.Winner]} wint";
                 center += $"\n<size=24>Nieuwe ronde over {Mathf.CeilToInt(_g.RoundTimeLeft)} s</size>";
             }
@@ -300,7 +313,7 @@ namespace FF
                 foreach (var a in _g.Avatars.Values)
                 {
                     if (a == null || !a.Alive) continue;
-                    if (_g.MyTeam >= 0 && a.Team != _g.MyTeam) continue;   // alleen teamgenoten (spectators zien iedereen)
+                    if (_g.MyTeam >= 0 && (Modes.Arena || a.Team != _g.MyTeam)) continue;   // alleen teamgenoten (spectators zien iedereen)
                     var wp = a.transform.position + Vector3.up * 2.05f;
                     var sp = cam.WorldToScreenPoint(wp);
                     if (sp.z < 0.5f || sp.z > 40f) continue;
@@ -326,6 +339,7 @@ namespace FF
         void BuildScoreboard()
         {
             UiKit.Clear(_scoreboard);
+            if (Modes.Arena) { BuildArenaBoard(); return; }
             string title = _g.RoundOver
                 ? (_g.Winner < 0 ? "Gelijkspel" : $"{_g.TeamNames[_g.Winner]} wint de ronde")
                 : $"{_g.ServerName}   ·   {MapRegistry.NameOf(_g.MapId)}";
@@ -342,6 +356,32 @@ namespace FF
                     ScoreRow(col, (e.Alive ? "" : "† ") + e.Name, e.Kills.ToString(), e.Deaths.ToString(), e.Headshots.ToString(),
                         e.DmgDealt.ToString(), e.DmgTaken.ToString(), e.Bot ? "BOT" : e.Ping.ToString(),
                         e.Id == _g.MyId ? UiKit.Accent : UiKit.TextColor, e.Id == _g.MyId);
+            }
+            var specs = _g.Roster.Values.Where(e => e.Team < 0).Select(e => e.Name).ToList();
+            UiKit.Label(_scoreboard, specs.Count > 0 ? "Kijken mee: " + string.Join(", ", specs) : "", 20, TextAnchor.MiddleLeft, UiKit.Muted);
+        }
+
+        /// <summary>Overdrive: één ranglijst, verdeeld over twee kolommen.</summary>
+        void BuildArenaBoard()
+        {
+            var list = ArenaHud.Ranking(_g);
+            string title = !_g.RoundOver ? $"Overdrive   ·   {MapRegistry.NameOf(_g.MapId)}"
+                : _g.WinnerId == ulong.MaxValue ? "Gelijkspel" : $"{_g.NameOf(_g.WinnerId)} wint";
+            UiKit.Label(_scoreboard, title, 34, TextAnchor.MiddleCenter, UiKit.Accent, FontStyle.Bold);
+            var cols = UiKit.Row(_scoreboard, 640, 24);
+            int half = Mathf.Max(8, Mathf.CeilToInt(list.Count / 2f));
+            for (int c = 0; c < 2; c++)
+            {
+                var col = UiKit.Rect(cols, "kolom", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                UiKit.VList(col, 2);
+                col.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+                ScoreRow(col, "Naam", "Frags", "D", "HS", "Schade", "Gekregen", "Ping", UiKit.Muted, false);
+                for (int i = c * half; i < Mathf.Min(list.Count, (c + 1) * half); i++)
+                {
+                    var e = list[i];
+                    ScoreRow(col, $"{i + 1}. {e.Name}", e.Kills.ToString(), e.Deaths.ToString(), e.Headshots.ToString(), e.DmgDealt.ToString(),
+                        e.DmgTaken.ToString(), e.Bot ? "BOT" : e.Ping.ToString(), e.Id == _g.MyId ? UiKit.Accent : UiKit.TextColor, e.Id == _g.MyId);
+                }
             }
             var specs = _g.Roster.Values.Where(e => e.Team < 0).Select(e => e.Name).ToList();
             UiKit.Label(_scoreboard, specs.Count > 0 ? "Kijken mee: " + string.Join(", ", specs) : "", 20, TextAnchor.MiddleLeft, UiKit.Muted);
@@ -387,6 +427,7 @@ namespace FF
         /// <summary>Stap 1: team kiezen.</summary>
         public void OpenTeamSelect()
         {
+            if (Modes.Arena) { OpenArenaJoin(); return; }
             var box = OpenMenu(Menu.Team, new Vector2(820, 700));
             UiKit.Label(box, "Kies je team", 44, TextAnchor.MiddleLeft, UiKit.Accent, FontStyle.Bold);
             UiKit.Label(box, $"{_g.ServerName}  ·  {MapRegistry.NameOf(_g.MapId)}", 22, TextAnchor.MiddleLeft, UiKit.Muted);
@@ -403,6 +444,28 @@ namespace FF
             UiKit.Button(box, "Meekijken (spectator)", () => _g.SendTeam(Msg.TeamSpectator), 60);
             UiKit.Input(box, "Eigen teamnaam", Settings.TeamNameWish, v => Settings.TeamNameWish = v);
             UiKit.Label(box, "Een eigen teamnaam werkt alleen zolang het team nog \"Team 1\" of \"Team 2\" heet.", 18, TextAnchor.MiddleLeft, UiKit.Muted);
+            if (_g.MyTeam != Msg.TeamNone) UiKit.Button(box, "Sluiten", CloseMenu, 52);
+            UiKit.Select(first);
+        }
+
+        /// <summary>Overdrive heeft geen teams of wapenkeuze: meedoen of meekijken.</summary>
+        void OpenArenaJoin()
+        {
+            var box = OpenMenu(Menu.Team, new Vector2(900, 760));
+            UiKit.Label(box, "Overdrive", 44, TextAnchor.MiddleLeft, UiKit.Accent, FontStyle.Bold);
+            UiKit.Label(box, $"{_g.ServerName}  ·  {MapRegistry.NameOf(_g.MapId)}  ·  ieder voor zich", 22, TextAnchor.MiddleLeft, UiKit.Muted);
+            var first = UiKit.Button(box, "Meedoen", () => _g.SendTeam(Msg.TeamAuto), 74, 32);
+            UiKit.Button(box, "Meekijken (spectator)", () => _g.SendTeam(Msg.TeamSpectator), 60);
+            string info = "Loop over wapens, health en armor om ze te pakken. Houd springen vast om snelheid te houden.\n" +
+                          "Wapens wisselen: 1 t/m 6, muiswiel of Q/E, controller LB/RB.\n\nPowerups (30 seconden):\n";
+            for (int i = 0; i < (int)Power.Count; i++)
+            {
+                var d = Items.PowerDef(i);
+                info += $"<color=#{ColorUtility.ToHtmlStringRGB(d.Color)}>{d.Name}</color>  {d.Info}\n";
+            }
+            var t = UiKit.Label(box, info, 21, TextAnchor.UpperLeft, UiKit.TextColor);
+            t.supportRichText = true;
+            t.GetComponent<LayoutElement>().preferredHeight = 330;
             if (_g.MyTeam != Msg.TeamNone) UiKit.Button(box, "Sluiten", CloseMenu, 52);
             UiKit.Select(first);
         }
@@ -449,8 +512,8 @@ namespace FF
             var box = OpenMenu(Menu.Pause, new Vector2(620, 620));
             UiKit.Label(box, "Menu", 44, TextAnchor.MiddleLeft, UiKit.Accent, FontStyle.Bold);
             var resume = UiKit.Button(box, "Verder spelen", CloseMenu);
-            UiKit.Button(box, "Team kiezen", OpenTeamSelect);
-            UiKit.Button(box, "Wapen kiezen", () => { if (_g.MyTeam >= 0) OpenWeaponSelect(); else OpenTeamSelect(); });
+            UiKit.Button(box, Modes.Arena ? "Meedoen of meekijken" : "Team kiezen", OpenTeamSelect);
+            if (!Modes.Arena) UiKit.Button(box, "Wapen kiezen", () => { if (_g.MyTeam >= 0) OpenWeaponSelect(); else OpenTeamSelect(); });
             UiKit.Button(box, "Instellingen", OpenSettings);
             if (_g.IsAdmin) UiKit.Button(box, "Admin (F2)", OpenAdmin);
             UiKit.Button(box, Net.I.IsHost ? "Stoppen (server gaat ook uit)" : "Verlaten", () => App.I.ShowMenu(null));
@@ -497,6 +560,12 @@ namespace FF
             UiKit.VList(ms); ms.gameObject.AddComponent<LayoutElement>().flexibleWidth = 3;
             UiKit.Stepper(ms, "Map", () => MapRegistry.NameOf(MapRegistry.Ids[mapIdx]), d => mapIdx = (mapIdx + d + MapRegistry.Ids.Length) % MapRegistry.Ids.Length);
             UiKit.Button(r2, "Wissel map", () => _g.SendAdmin("map", MapRegistry.Ids[mapIdx], ""), 52, 24).GetComponent<LayoutElement>().flexibleWidth = 1;
+            int modeIdx = Mathf.Max(0, System.Array.IndexOf(Modes.Ids, Modes.Current));
+            var rm = UiKit.Row(box, 52, 10);
+            var mo = UiKit.Rect(rm, "modus", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            UiKit.VList(mo); mo.gameObject.AddComponent<LayoutElement>().flexibleWidth = 3;
+            UiKit.Stepper(mo, "Modus", () => Modes.NameOf(Modes.Ids[modeIdx]), d => modeIdx = (modeIdx + d + Modes.Ids.Length) % Modes.Ids.Length);
+            UiKit.Button(rm, "Wissel modus", () => _g.SendAdmin("mode", Modes.Ids[modeIdx], ""), 52, 24).GetComponent<LayoutElement>().flexibleWidth = 1;
             var r3 = UiKit.Row(box, 52, 10);
             var bs = UiKit.Rect(r3, "bots", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             UiKit.VList(bs); bs.gameObject.AddComponent<LayoutElement>().flexibleWidth = 3;
@@ -505,7 +574,7 @@ namespace FF
             UiKit.Button(box, "Ronde opnieuw starten", () => _g.SendAdmin("restart", "", ""), 52, 24);
 
             UiKit.Label(box, "Spelers", 28, TextAnchor.MiddleLeft, UiKit.Accent);
-            foreach (var e in _g.Roster.Values.OrderBy(e => e.Team).ThenBy(e => e.Name).Take(14))
+            foreach (var e in _g.Roster.Values.OrderBy(e => e.Team).ThenBy(e => e.Name).Take(12))
             {
                 var row = UiKit.Row(box, 38, 6);
                 var n = UiKit.Label(row, $"{e.Name}  ({(e.Team >= 0 ? _g.TeamNames[e.Team] : "spectator")})", 20, TextAnchor.MiddleLeft, UiKit.TeamColor(e.Team));
