@@ -103,7 +103,7 @@ namespace FF
             sun.color = new Color(1f, 0.92f, 0.8f);
             sun.intensity = 1.5f;
             sun.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.Euler(38f, 30f, 0f);
+            sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
             RenderSettings.sun = sun;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.5f, 0.55f, 0.62f);

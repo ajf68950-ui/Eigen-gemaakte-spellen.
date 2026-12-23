@@ -166,8 +166,8 @@ namespace FF.Setup
                 Debug.LogError("[Frontline Forge] URP-shaders niet gevonden. Maak het project met het 'Universal 3D'-sjabloon.");
                 return;
             }
-            var anyNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDir + "/brick_n.png");
-            var anyTex = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDir + "/brick.png");
+            var anyNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDir + "/brick_n.jpg");
+            var anyTex = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDir + "/brick.jpg");
 
             var m = Mat("_lit", lit);
             m.SetTexture("_BaseMap", anyTex);

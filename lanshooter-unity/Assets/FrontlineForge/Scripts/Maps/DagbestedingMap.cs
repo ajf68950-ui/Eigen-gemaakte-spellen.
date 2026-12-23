@@ -42,7 +42,7 @@ namespace FF
             new Wall(11.30f, 11.40f, 0.32f, 6.25f, new[] { D(3.2f) }, 0),
             new Wall(13.85f, 13.95f, 0.32f, 6.25f, new[] { D(4.6f) }, 0),
             new Wall(16.87f, 16.97f, 0.32f, 6.25f, new[] { D(4.6f) }, 0),
-            new Wall(12.30f, 12.50f, 6.25f, 27.09f, new[] { D(7.6f), D(13.2f), D(16.6f), D(19.9f), D(24.2f) }, 0),
+            new Wall(12.30f, 12.50f, 6.59f, 27.09f, new[] { D(7.6f), D(13.2f), D(16.6f), D(19.9f), D(24.2f) }, 0),
             new Wall(20.52f, 20.84f, 0.0f, 27.09f, No, 1),
             new Wall(16.35f, 16.45f, 27.09f, 30.85f, new[] { D(28.97f, 2.0f) }, 0),
             new Wall(18.90f, 19.22f, 26.75f, 34.95f, new[] { D(28.97f, 1.8f) }, 1),   // voordeur (open, naar buiten)
@@ -55,30 +55,32 @@ namespace FF
             new Wall(3.30f, 3.40f, 24.40f, 26.75f, new[] { D(25.5f, 0.9f) }, 0),
         };
 
+        // Hoeken: verticale muren stoppen tegen de horizontale, anders liggen vlakken op elkaar
+        // (flikkeren, zwarte vlekken in het gebakken licht).
         // verticaal: a = x (dikte), b = z (lengte)
         static readonly Wall[] WallsV =
         {
-            new Wall(0.0f, 0.32f, 0.0f, 20.84f, No, -1),
+            new Wall(0.0f, 0.32f, 0.32f, 20.52f, No, -1),
             new Wall(6.25f, 6.59f, 0.32f, 8.40f, No, 0),
             new Wall(18.55f, 18.89f, 0.32f, 8.40f, No, 0),
             new Wall(26.75f, 27.09f, 0.32f, 8.40f, No, 0),
             new Wall(30.85f, 31.19f, 0.32f, 8.40f, No, 0),
             new Wall(39.05f, 39.39f, 0.32f, 8.40f, No, 0),
             new Wall(43.15f, 43.49f, 0.32f, 8.40f, No, 0),
-            new Wall(47.39f, 47.59f, 0.0f, 10.40f, No, 1),
+            new Wall(47.39f, 47.59f, 0.32f, 10.40f, No, 1),
             new Wall(24.30f, 24.40f, 0.32f, 3.40f, No, 0),
             new Wall(6.25f, 6.59f, 11.30f, 20.52f, new[] { D(19.1f) }, 0),
             new Wall(14.57f, 14.67f, 12.50f, 20.52f, new[] { D(16.6f) }, 0),   // GOK: extra deur zaal 8 <-> kamer 9
             new Wall(18.55f, 18.89f, 12.50f, 20.52f, No, 0),
             new Wall(22.65f, 22.99f, 12.50f, 20.52f, No, 0),
-            new Wall(26.75f, 27.09f, 12.30f, 18.90f, new[] { D(13.9f, 0, -1) }, 0),
-            new Wall(26.75f, 27.09f, 18.90f, 20.84f, No, 1),
+            new Wall(26.75f, 27.09f, 12.50f, 18.90f, new[] { D(13.9f, 0, -1) }, 0),
+            new Wall(26.75f, 27.09f, 19.22f, 20.52f, No, 1),
             new Wall(15.95f, 16.05f, 8.60f, 12.30f, new[] { D(10.45f, 1.8f) }, 0),   // glazen tussendeuren gang
             new Wall(18.67f, 18.77f, 8.60f, 12.30f, new[] { D(10.45f, 1.8f, -1) }, 0),
             new Wall(30.85f, 31.19f, 10.60f, 18.90f, new[] { D(13.0f) }, 0),
-            new Wall(34.61f, 34.95f, 10.40f, 19.22f, No, 0),
+            new Wall(34.61f, 34.95f, 10.60f, 18.90f, No, 0),
             new Wall(34.61f, 34.95f, 19.22f, 20.40f, No, -1),
-            new Wall(51.28f, 51.60f, 10.40f, 20.72f, new[] { D(15.6f, 1.2f) }, 1),   // nooduitgang bar (open)
+            new Wall(51.28f, 51.60f, 10.60f, 20.40f, new[] { D(15.6f, 1.2f) }, 1),   // nooduitgang bar (open)
             new Wall(47.39f, 47.59f, 10.60f, 12.80f, No, 0),
         };
 
@@ -973,7 +975,7 @@ namespace FF
             sun.color = new Color(1f, 0.93f, 0.82f);
             sun.intensity = 1.6f;
             sun.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
+            sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
             RenderSettings.sun = sun;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
