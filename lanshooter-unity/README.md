@@ -98,6 +98,14 @@ en die zelf bewerken.
   eerst een waarschuwing). Haal je de prefab weg, dan gebruikt het spel weer de map uit code.
 - Meshes en materialen van een omgezette map staan in `Assets/FrontlineForge/Maps/<id>/`.
 
+## Licht en materialen
+
+- Na het verplaatsen van muren of lampen: **Frontline Forge › Maps › Licht bakken**. Dat verandert
+  alleen het licht, niet jouw aanpassingen. Zonder opnieuw bakken blijft de oude schaduw staan.
+- Eigen modellen uit de Asset Store: zet *Generate Lightmap UVs* aan bij het model.
+- Modellen (auto's, stoelen, bomen...) staan in `Resources/FFModels` en worden gemaakt met `tools/models.py`.
+- Texturen en lucht: Poly Haven (polyhaven.com), licentie CC0. Ophalen met `tools/textures.py` en `tools/sky.py`.
+
 ## Bouwen
 
 - **Frontline Forge › Bouw Windows-spel** → `Builds/Windows/FrontlineForge.exe`

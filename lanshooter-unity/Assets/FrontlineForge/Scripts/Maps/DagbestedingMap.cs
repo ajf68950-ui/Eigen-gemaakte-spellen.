@@ -124,11 +124,12 @@ namespace FF
 
         static readonly float[][] Roof =
         {
-            new[] { 0.0f, 0.0f, 47.59f, 12.40f },
-            new[] { 0.0f, 12.40f, 27.09f, 20.84f },
-            new[] { 27.09f, 12.40f, 34.61f, 19.22f },
-            new[] { 34.61f, 12.40f, 51.60f, 20.72f },
-            new[] { 47.59f, 10.40f, 51.60f, 12.40f },
+            // 5 cm binnen de gevel, zodat de dakrand niet samenvalt met de baksteen
+            new[] { 0.05f, 0.05f, 47.54f, 12.40f },
+            new[] { 0.05f, 12.40f, 27.04f, 20.79f },
+            new[] { 27.04f, 12.40f, 34.66f, 19.17f },
+            new[] { 34.66f, 12.40f, 51.55f, 20.67f },
+            new[] { 47.54f, 10.45f, 51.55f, 12.40f },
         };
 
         static readonly Vector2 RoundCenter = new Vector2(38.10f, 20.40f);
