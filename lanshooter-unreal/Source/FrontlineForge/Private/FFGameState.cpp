@@ -14,6 +14,10 @@ void AFFGameState::BeginPlay()
 	// dezelfde lijsten, dus er hoeft geen geometrie over het netwerk.
 	// GOK: MapName is bij BeginPlay op de client nog standaard; zolang er
 	// maar een map is maakt dat niet uit.
+	// Staat de map al in het level (Content/Maps/Dagbesteding)? Dan niets bouwen.
+	const bool bBaked = AFFMapBuilder::HasBakedMap(GetWorld());
+	UE_LOG(LogTemp, Display, TEXT("[FrontlineForge] map: %s"), bBaked ? TEXT("uit het level") : TEXT("in code gebouwd"));
+	if (bBaked) return;
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Map = GetWorld()->SpawnActor<AFFMapBuilder>(AFFMapBuilder::StaticClass(), FTransform::Identity, P);

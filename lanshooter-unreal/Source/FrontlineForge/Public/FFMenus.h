@@ -28,6 +28,9 @@ class SFFScreen : public SCompoundWidget
 public:
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent) override;
+protected:
+	/** Wisselt van pagina en houdt de focus op een zichtbare knop. */
+	void ShowPage(const TSharedPtr<SWidgetSwitcher>& Pages, int32 Index);
 };
 
 /** Instellingen-pagina (hoofdmenu en pauzemenu). */

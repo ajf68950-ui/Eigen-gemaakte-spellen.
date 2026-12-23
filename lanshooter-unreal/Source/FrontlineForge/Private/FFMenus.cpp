@@ -19,6 +19,7 @@
 #include "Widgets/SBoxPanel.h"
 #include "Styling/CoreStyle.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 
 #define LOCTEXT_NAMESPACE "FFMenus"
 
@@ -176,7 +177,7 @@ void SFFMainMenu::Construct(const FArguments& Args)
 
 void SFFMainMenu::Page(int32 Index)
 {
-	if (Switcher.IsValid()) Switcher->SetActiveWidgetIndex(Index);
+	if (Switcher.IsValid()) ShowPage(Switcher, Index);
 }
 
 TSharedRef<SWidget> SFFMainMenu::BuildHome()
@@ -425,7 +426,7 @@ void SFFPrematch::Construct(const FArguments& Args)
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 14)[ FFUI::Title(LOCTEXT("pickweapon", "KIES JE WAPEN"), 34) ]
 					+ SVerticalBox::Slot().AutoHeight()[ Cards ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(6, 12, 6, 0)[ FFUI::Button(LOCTEXT("backteam", "Terug naar teamkeuze"), FSimpleDelegate::CreateLambda([this]() { Switcher->SetActiveWidgetIndex(0); }), 18) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(6, 12, 6, 0)[ FFUI::Button(LOCTEXT("backteam", "Terug naar teamkeuze"), FSimpleDelegate::CreateLambda([this]() { ShowPage(Switcher, 0); }), 18) ]
 				]
 			)
 		]
@@ -446,7 +447,7 @@ TSharedRef<SWidget> SFFPrematch::TeamButton(uint8 Team)
 			const FString TN = TeamNameBox.IsValid() ? TeamNameBox->GetText().ToString().TrimStartAndEnd() : FString();
 			if (Team != 0 && !TN.IsEmpty()) O->ServerSetTeamName(Team, TN);
 			if (Team == 0) O->ShowScreen(EFFScreen::None);
-			else Switcher->SetActiveWidgetIndex(1);
+			else ShowPage(Switcher, 1);
 			return FReply::Handled();
 		})
 		[
@@ -535,13 +536,13 @@ void SFFPauseMenu::Construct(const FArguments& Args)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)[ FFUI::Title(LOCTEXT("paused", "MENU"), 34) ]
 				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("resume", "Verder spelen"), FSimpleDelegate::CreateLambda([O]() { if (O.IsValid()) O->ShowScreen(EFFScreen::None); })) ]
 				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("switch", "Team of wapen wisselen"), FSimpleDelegate::CreateLambda([O]() { if (O.IsValid()) O->ShowScreen(EFFScreen::Prematch); })) ]
-				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("set", "Instellingen"), FSimpleDelegate::CreateLambda([this]() { Switcher->SetActiveWidgetIndex(1); })) ]
-				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("admin", "Admin"), FSimpleDelegate::CreateLambda([this]() { Switcher->SetActiveWidgetIndex(2); })) ]
+				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("set", "Instellingen"), FSimpleDelegate::CreateLambda([this]() { ShowPage(Switcher, 1); })) ]
+				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("admin", "Admin"), FSimpleDelegate::CreateLambda([this]() { ShowPage(Switcher, 2); })) ]
 				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("tomenu", "Naar hoofdmenu"), FSimpleDelegate::CreateLambda([O]() { if (UFFGameInstance* G2 = GI(O)) G2->ReturnToMainMenu(); })) ]
 				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("quit", "Afsluiten"), FSimpleDelegate::CreateLambda([O]() { if (O.IsValid()) O->ConsoleCommand(TEXT("quit")); })) ]
 			)
 		]
-		+ SWidgetSwitcher::Slot()[ SNew(SFFSettings).Owner(Owner).OnBack(FSimpleDelegate::CreateLambda([this]() { Switcher->SetActiveWidgetIndex(0); })) ]
+		+ SWidgetSwitcher::Slot()[ SNew(SFFSettings).Owner(Owner).OnBack(FSimpleDelegate::CreateLambda([this]() { ShowPage(Switcher, 0); })) ]
 		+ SWidgetSwitcher::Slot()
 		[
 			FFUI::Panel(
@@ -558,7 +559,7 @@ void SFFPauseMenu::Construct(const FArguments& Args)
 						if (O.IsValid()) O->ServerAdmin(AdminPass->GetText().ToString(), AdminCmd->GetText().ToString());
 					})) ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)[ LabelDyn([O]() { double T; return O.IsValid() ? FText::FromString(O->GetLastMessage(T)) : FText(); }, 16, FFUI::Accent) ]
-					+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("back", "Terug"), FSimpleDelegate::CreateLambda([this]() { Switcher->SetActiveWidgetIndex(0); })) ]
+					+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("back", "Terug"), FSimpleDelegate::CreateLambda([this]() { ShowPage(Switcher, 0); })) ]
 				]
 			)
 		]
@@ -571,6 +572,12 @@ void SFFPauseMenu::Construct(const FArguments& Args)
 
 static TSharedPtr<SWidget> FindFirstButton(const TSharedRef<SWidget>& Root)
 {
+	// Bij een paginawisselaar telt alleen de zichtbare pagina.
+	if (Root->GetType() == TEXT("SWidgetSwitcher"))
+	{
+		const TSharedPtr<SWidget> Active = StaticCastSharedRef<SWidgetSwitcher>(Root)->GetActiveWidget();
+		return Active.IsValid() ? FindFirstButton(Active.ToSharedRef()) : nullptr;
+	}
 	FChildren* Children = Root->GetChildren();
 	for (int32 i = 0; Children && i < Children->Num(); ++i)
 	{
@@ -589,4 +596,12 @@ FReply SFFScreen::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent
 		return FReply::Handled().SetUserFocus(First.ToSharedRef(), EFocusCause::SetDirectly);
 	}
 	return FReply::Handled();
+}
+
+void SFFScreen::ShowPage(const TSharedPtr<SWidgetSwitcher>& Pages, int32 Index)
+{
+	if (!Pages.IsValid()) return;
+	Pages->SetActiveWidgetIndex(Index);
+	// De knop met focus is nu verborgen: focus naar de eerste knop van de nieuwe pagina.
+	FSlateApplication::Get().SetAllUserFocus(AsShared(), EFocusCause::SetDirectly);
 }

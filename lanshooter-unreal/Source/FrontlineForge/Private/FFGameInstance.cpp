@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 
 static const TCHAR* SlotName = TEXT("FFProfile");
+static const FName MapPath("/Game/Maps/Dagbesteding");
 
 void UFFGameInstance::Init()
 {
@@ -57,7 +58,7 @@ void UFFGameInstance::PlaySolo()
 {
 	bShowMainMenu = false;
 	// Een listen server: je speelt zelf en vrienden kunnen op je IP:8832 meedoen.
-	UGameplayStatics::OpenLevel(this, FName("/Engine/Maps/Entry"), true, TEXT("listen"));
+	UGameplayStatics::OpenLevel(this, MapPath, true, TEXT("listen"));
 }
 
 void UFFGameInstance::HostGame()
@@ -65,7 +66,7 @@ void UFFGameInstance::HostGame()
 	bShowMainMenu = false;
 	const FString Opt = FString::Printf(TEXT("listen?Team1=%s?Team2=%s"),
 		*Save->HostTeam1.Replace(TEXT(" "), TEXT("_")), *Save->HostTeam2.Replace(TEXT(" "), TEXT("_")));
-	UGameplayStatics::OpenLevel(this, FName("/Engine/Maps/Entry"), true, Opt);
+	UGameplayStatics::OpenLevel(this, MapPath, true, Opt);
 }
 
 void UFFGameInstance::JoinServer(const FString& Address)
@@ -85,7 +86,7 @@ void UFFGameInstance::JoinServer(const FString& Address)
 void UFFGameInstance::ReturnToMainMenu()
 {
 	bShowMainMenu = true;
-	UGameplayStatics::OpenLevel(this, FName("/Engine/Maps/Entry"), true);
+	UGameplayStatics::OpenLevel(this, MapPath, true);
 }
 
 FString UFFGameInstance::HashPassword(const FString& Salt, const FString& Password)

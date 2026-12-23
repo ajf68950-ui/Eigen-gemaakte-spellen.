@@ -24,4 +24,4 @@ ENV LANSHOOTER_TEAM1="Team 1" \
     LANSHOOTER_MAP=dagbesteding
 
 EXPOSE 8832/udp
-ENTRYPOINT ["./FrontlineForgeServer.sh", "/Engine/Maps/Entry", "-port=8832", "-log", "-unattended"]
+ENTRYPOINT ["./FrontlineForgeServer.sh", "/Game/Maps/Dagbesteding", "-port=8832", "-log", "-unattended"]

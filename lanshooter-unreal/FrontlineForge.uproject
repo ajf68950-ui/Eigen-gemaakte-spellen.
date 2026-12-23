@@ -11,7 +11,8 @@
 		}
 	],
 	"Plugins": [
-		{ "Name": "ModelingToolsEditorMode", "Enabled": false }
+		{ "Name": "ModelingToolsEditorMode", "Enabled": false },
+		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] }
 	],
 	"TargetPlatforms": [ "Windows", "Linux" ]
 }

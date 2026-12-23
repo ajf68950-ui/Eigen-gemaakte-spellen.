@@ -9,6 +9,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
 
 // Plattegrond-midden (zelfde als Godot OX/OZ).
 static constexpr float OX = 25.8f;
@@ -130,7 +132,29 @@ AFFMapBuilder::AFFMapBuilder()
 void AFFMapBuilder::BeginPlay()
 {
 	Super::BeginPlay();
+	BuildNow();
+}
+
+void AFFMapBuilder::BuildNow()
+{
+	if (bBuilt) return;
+	bBuilt = true;
 	Build();
+}
+
+TArray<APlayerStart*> AFFMapBuilder::FindStarts(const UWorld* World, FName StartTag)
+{
+	TArray<APlayerStart*> Out;
+	for (TActorIterator<APlayerStart> It(World); It; ++It)
+	{
+		if (It->PlayerStartTag == StartTag) Out.Add(*It);
+	}
+	return Out;
+}
+
+bool AFFMapBuilder::HasBakedMap(const UWorld* World)
+{
+	return FindStarts(World, "Team1").Num() > 0 || FindStarts(World, "Team2").Num() > 0;
 }
 
 UMaterialInterface* AFFMapBuilder::Mat(FName Name)

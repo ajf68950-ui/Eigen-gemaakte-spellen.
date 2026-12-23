@@ -26,6 +26,7 @@ public:
 	virtual void BeginPlay() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 
 	UPROPERTY(Config) int32 MaxPerTeam = 12;
 	UPROPERTY(Config) float RespawnDelay = 5.f;

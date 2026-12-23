@@ -30,14 +30,26 @@ public:
 	virtual void BeginPlay() override;
 
 	/** Spawnplekken (wereldcoordinaten, voeten) per team 1/2. */
+	UFUNCTION(BlueprintCallable, Category = "Frontline Forge")
 	static TArray<FTransform> GetSpawns(uint8 Team);
 	/** Beginpunt voor toeschouwers. */
+	UFUNCTION(BlueprintCallable, Category = "Frontline Forge")
 	static FTransform GetSpectatorStart();
+
+	/** Bouwt de map nu (ook in de editor, voor Scripts/bake_map.py). Tweede keer doet niets. */
+	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Frontline Forge")
+	void BuildNow();
+
+	/** PlayerStarts in het level met deze Player Start Tag: "Team1", "Team2" of "Spectator". */
+	static TArray<class APlayerStart*> FindStarts(const UWorld* World, FName StartTag);
+	/** true als het level zelf de map bevat (Content/Maps/Dagbesteding), dus niet in code bouwen. */
+	static bool HasBakedMap(const UWorld* World);
 
 	/** Laag/Midden/Hoog: lampschaduw en zonschaduw aan/uit. */
 	void ApplyQuality(int32 Level);
 
 private:
+	bool bBuilt = false;
 	void Build();
 	/** Doos in plattegrond-meters: x0..x1, z0..z1 (grondvlak), y0..y1 (hoogte). */
 	void Box(float X0, float Z0, float X1, float Z1, float Y0, float Y1, FName Mat, bool bCollision = true);

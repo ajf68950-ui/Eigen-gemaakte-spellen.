@@ -43,10 +43,21 @@ void AFFGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	ScoreLimit = FCString::Atoi(*EnvOr(TEXT("LANSHOOTER_SCORE_LIMIT"), FString::FromInt(ScoreLimit)));
 	RoundMinutes = FCString::Atof(*EnvOr(TEXT("LANSHOOTER_ROUND_MINUTES"), FString::SanitizeFloat(RoundMinutes)));
 
-	// Beginplek voor toeschouwers (de map heeft geen .umap met PlayerStarts).
-	FActorSpawnParameters P;
-	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	GetWorld()->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), AFFMapBuilder::GetSpectatorStart(), P);
+	// Beginplek voor toeschouwers, als het level er zelf geen heeft.
+	if (AFFMapBuilder::FindStarts(GetWorld(), "Spectator").Num() == 0)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		APlayerStart* Start = GetWorld()->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), AFFMapBuilder::GetSpectatorStart(), P);
+		if (Start) Start->PlayerStartTag = "Spectator";
+	}
+}
+
+AActor* AFFGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	// Iedereen begint als toeschouwer; teamplekken worden in PickSpawn verdeeld.
+	const TArray<APlayerStart*> Starts = AFFMapBuilder::FindStarts(GetWorld(), "Spectator");
+	return Starts.Num() > 0 ? Starts[0] : Super::ChoosePlayerStart_Implementation(Player);
 }
 
 void AFFGameMode::BeginPlay()
@@ -140,7 +151,13 @@ void AFFGameMode::RequestLoadout(AFFPlayerController* PC, FName Weapon)
 
 FTransform AFFGameMode::PickSpawn(uint8 Team)
 {
-	const TArray<FTransform> Spots = AFFMapBuilder::GetSpawns(Team);
+	// PlayerStarts uit het level (te verslepen in de editor), anders de vaste lijst.
+	TArray<FTransform> Spots;
+	for (const APlayerStart* Start : AFFMapBuilder::FindStarts(GetWorld(), Team == 1 ? FName("Team1") : FName("Team2")))
+	{
+		Spots.Add(FTransform(Start->GetActorRotation(), Start->GetActorLocation()));
+	}
+	if (Spots.Num() == 0) Spots = AFFMapBuilder::GetSpawns(Team);
 	int32& Next = NextSpawn.FindOrAdd(Team);
 	// Om de beurt uitdelen, en een plek overslaan als er iemand staat.
 	for (int32 Try = 0; Try < Spots.Num(); Try++)

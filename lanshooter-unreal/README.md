@@ -5,9 +5,9 @@ Dit is de Unreal Engine 5-versie van onze LAN-shooter, naast de Godot-versie
 tot 12 tegen 12, toeschouwers, poort 8832, "Team 1"/"Team 2" met eigen namen,
 dezelfde vier wapens en de map Dagbesteding.
 
-**Status: eerste versie, nog niet gecompileerd.** De code is geschreven zonder
-Unreal bij de hand (de laptop was offline). Reken op een paar compileerfouten bij
-de eerste keer bouwen; stuur die naar Claude, dan worden ze opgelost.
+**Status: gecompileerd met Unreal 5.9.0, getest op 23-12-2026.** Menu, teamkeuze, wapenkeuze en
+spawnen op het level Dagbesteding werken, ook via een lokale testserver. Lopen, schieten, rondes en
+controllers zijn nog niet getest.
 
 ## Wat je eerst installeert (eenmalig)
 1. **Epic Games Launcher** → tabblad Unreal Engine → Library → **Unreal Engine 5.9** installeren
@@ -67,9 +67,24 @@ Instellingen van de server (Docker env of opdrachtregel):
   Opdrachten: `teamname 1 Rood`, `kick Piet`, `move Piet 2` (0 = toeschouwer), `restart`, `scorelimit 30`.
   Als host ben je altijd admin.
 
+## De map bewerken
+De map is een gewoon level: `Content/Maps/Dagbesteding`. De kleuren staan in `Content/Maps/Materials`.
+1. Dubbelklik `Scripts\Open-editor.bat` of de snelkoppeling "Frontline Forge (Unreal) bewerken" op het
+   bureaublad. Dagbesteding opent vanzelf.
+2. Klik een muur, meubel of lamp aan en verplaats (W), draai (E) of schaal (R) hem.
+   Rechts in de Outliner staat alles in mappen: Muren, Vloeren, Plafond, Meubels, Buiten, Licht en Spawns.
+3. Een kleur aanpassen: open een `MI_...` in `Content/Maps/Materials` en wijzig "Color".
+   Dat geldt voor alles met dat materiaal.
+4. Startplekken zijn de PlayerStarts met tag `Team1`, `Team2` (12 per team) en `Spectator`.
+   Verslepen mag; laat de tag staan.
+5. Opslaan met Ctrl+S en testen met Play.
+
+**Let op:** `Scripts\Map-opnieuw-maken.bat` (dat `bake_map.py` draait) maakt de map opnieuw uit de code en
+**overschrijft je eigen wijzigingen**. Het vraagt eerst om "JA" en zet een kopie in `Saved\MapBackups`.
+
 ## Hoe het in elkaar zit
-Alles staat in C++ (`Source/FrontlineForge/`), er zijn geen .uasset- of .umap-bestanden nodig:
-het spel start op de lege engine-map en bouwt de map in code.
+De spelcode staat in C++ (`Source/FrontlineForge/`). Het spel start op het level `Content/Maps/Dagbesteding`.
+Heeft een level geen startplekken voor teams, dan bouwt `FFMapBuilder` de map in code.
 
 | Bestand | Wat |
 |---|---|
@@ -84,7 +99,7 @@ het spel start op de lege engine-map en bouwt de map in code.
 | `FFGameInstance` | profiel opslaan (naam, karakter, instellingen), hosten/verbinden |
 
 ## Gokken en wat nog niet af is
-- **Niet getest/gecompileerd** (zie boven). Unreal-versie 5.9 (staat op de laptop).
+- **Lopen, schieten en rondes zijn nog niet getest** (zie boven). Gebouwd met Unreal 5.9.0.
 - Grafisch is dit "fase 1": map en soldaat zijn opgebouwd uit gladde basisvormen met effen
   kleuren. Echte modellen/texturen (bijv. gratis van Fab/Quixel) en animaties zijn fase 2.
 - Licht: geen Lumen/Nanite/virtuele schaduwen, zodat het op een Intel UHD 630 kan draaien.
