@@ -123,9 +123,10 @@ namespace FF
         static readonly float[][] Roof =
         {
             new[] { 0.0f, 0.0f, 47.59f, 12.40f },
-            new[] { 0.0f, 12.30f, 27.09f, 20.84f },
-            new[] { 27.09f, 10.40f, 34.95f, 19.22f },
-            new[] { 34.61f, 10.40f, 51.60f, 20.72f },
+            new[] { 0.0f, 12.40f, 27.09f, 20.84f },
+            new[] { 27.09f, 12.40f, 34.61f, 19.22f },
+            new[] { 34.61f, 12.40f, 51.60f, 20.72f },
+            new[] { 47.59f, 10.40f, 51.60f, 12.40f },
         };
 
         static readonly Vector2 RoundCenter = new Vector2(38.10f, 20.40f);
@@ -280,8 +281,53 @@ namespace FF
             // Lantaarns en banken
             float[][] lamps = { new[] { -2.4f, 23.6f }, new[] { 20.0f, 28.6f }, new[] { 36.0f, 28.6f }, new[] { 57.5f, 24.0f }, new[] { 57.5f, 0.0f }, new[] { -2.4f, -2.4f }, new[] { 24.0f, -2.4f } };
             foreach (var lp in lamps) Props.LampPost(_k, T(lp[0], lp[1], 0));
+            var hard = new List<float[]>(paths); hard.AddRange(asphalt);
+            hard.Add(new[] { 35.0f, 22.4f, 41.2f, 24.4f });
+            if (_k.Visuals) OutsideDetails(hard.ToArray());
             Props.ParkBench(_k, T(24.0f, 23.6f, 180));
             Props.ParkBench(_k, T(12.0f, -2.6f, 0));
+        }
+
+        /// <summary>Kleine dingen buiten: regenpijpen, stoepranden, putten en gras langs de randen.</summary>
+        void OutsideDetails(float[][] hard)
+        {
+            var k = _k;
+            foreach (var p in new[] { new Vector2(6.4f, 20.93f), new Vector2(18.7f, 20.93f), new Vector2(26.6f, 20.93f), new Vector2(46.0f, 20.81f),
+                                      new Vector2(9.0f, -0.09f), new Vector2(24.0f, -0.09f), new Vector2(39.2f, -0.09f), new Vector2(-0.09f, 9.6f) })
+            {
+                k.Cyl(T(p.x, p.y), new Vector3(0, 1.7f, 0), 0.045f, 0.045f, 3.4f, "metal", 1, 10);
+                foreach (var y in new[] { 0.5f, 1.9f, 3.2f }) k.Cyl(T(p.x, p.y), new Vector3(0, y, 0), 0.052f, 0.052f, 0.03f, "metal", 2, 10);
+            }
+            // Stoepranden langs de oprit
+            for (float x = -1.4f; x < 47f; x += 1.0f)
+            {
+                PBox(x, 28.0f, x + 0.985f, 28.12f, 0f, 0.09f, "curb", 1);
+                if (x < 26f || x > 31.5f) PBox(x, 33.88f, x + 0.985f, 34.0f, 0f, 0.09f, "curb", 1);
+            }
+            foreach (var d in new[] { new Vector2(12f, 26.2f), new Vector2(38f, 26.4f), new Vector2(61f, 12f), new Vector2(-8f, 27f) })
+            {
+                k.Cyl(T(d.x, d.y), new Vector3(0, 0.017f, 0), 0.32f, 0.32f, 0.006f, "metal", 2, 20);
+                k.Cyl(T(d.x, d.y), new Vector3(0, 0.0165f, 0), 0.38f, 0.38f, 0.003f, "trim", 2, 20);
+            }
+            // Graspollen: alleen op gras, het dichtst langs hek, gevel en verharding
+            int placed = 0;
+            for (int i = 0; i < 9000 && placed < 1300; i++)
+            {
+                float x = k.Rand(-15.3f, 69.3f), z = k.Rand(-7.4f, 40.0f);
+                if (x > -0.3f && x < 52f && z > -0.3f && z < 21.2f) continue;
+                float near = 9f; bool on = false;
+                foreach (var h in hard)
+                {
+                    float dx = Mathf.Max(h[0] - x, Mathf.Max(0f, x - h[2])), dz = Mathf.Max(h[1] - z, Mathf.Max(0f, z - h[3]));
+                    float dist = Mathf.Sqrt(dx * dx + dz * dz);
+                    if (dist < 0.22f) { on = true; break; }
+                    near = Mathf.Min(near, dist);
+                }
+                near = Mathf.Min(near, Mathf.Min(z + 7.6f, 40.2f - z));
+                if (on || k.Rand(0f, 1f) > 0.12f + 0.9f * Mathf.Max(0f, 1f - near)) continue;
+                Props.GrassTuft(k, T(x, z, k.Rand(0f, 360f)), k.Rand(0.7f, 1.25f));
+                placed++;
+            }
         }
 
         void BuildFloors()
@@ -392,6 +438,7 @@ namespace FF
             if (@out == 0)
             {
                 WBox(horizontal, a0, a1, b0, b1, y0, Mathf.Min(y1, WALL_H), "plaster");
+                if (plinth && y0 == 0f) Wainscot(horizontal, a0, a1, b0, b1);
                 if (plinth && y0 == 0f)
                 {
                     WBox(horizontal, a0 - 0.012f, a0, b0, b1, 0f, 0.09f, "trim");
@@ -413,6 +460,24 @@ namespace FF
             WBox(horizontal, brA0, brA1, b0, b1, y0, y1, "brick");
             if (y1 >= PARAPET_H - 0.01f)
                 WBox(horizontal, a0 - 0.03f, a1 + 0.03f, b0, b1, PARAPET_H, PARAPET_H + 0.05f, "metal");
+        }
+
+        /// <summary>Gangen: onderste meter van de muur in een afwasbare kleur met een houten stootlijst.</summary>
+        void Wainscot(bool horizontal, float a0, float a1, float b0, float b1)
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                float face = side < 0 ? a0 : a1, probe = face + side * 0.3f, mid = (b0 + b1) / 2f;
+                float px = horizontal ? mid : probe, pz = horizontal ? probe : mid;
+                bool corridor = false;
+                foreach (var r in Rooms)
+                    if (r.Floor == "tiles_corridor" && px > r.X0 && px < r.X1 && pz > r.Z0 && pz < r.Z1) corridor = true;
+                if (!corridor) continue;
+                float f0 = side < 0 ? face - 0.004f : face, f1 = side < 0 ? face : face + 0.004f;
+                WBox(horizontal, f0, f1, b0, b1, 0.09f, 1.05f, "wall_low");
+                float l0 = side < 0 ? face - 0.022f : face, l1 = side < 0 ? face : face + 0.022f;
+                WBox(horizontal, l0, l1, b0, b1, 1.05f, 1.17f, "wood", 1);
+            }
         }
 
         List<(float, float)> PlanWindows(bool horizontal, float a0, float a1, float b0, float b1, List<(float g0, float g1, int side)> gaps)
@@ -503,14 +568,14 @@ namespace FF
                     PBox(b0, l0, b1, l1, 0.02f, DOOR_H - 0.03f, mat, 1);
                     if (glass) PBox(b0 - 0.002f, l0 + 0.1f, b1 + 0.002f, l1 - 0.1f, 0.4f, DOOR_H - 0.2f, "glass", 1);
                     float hz = side > 0 ? l1 - 0.08f : l0 + 0.08f;
-                    PBox(b0 - 0.05f, hz - 0.01f, b1 + 0.05f, hz + 0.01f, 1.0f, 1.02f, "chrome", 2);
+                    _k.Model(T((b0 + b1) / 2f, hz, 90f, 1.02f) * MapKit.Rot(Vector3.up, side > 0 ? Mathf.PI : 0f), "doorhandle", 2);
                 }
                 else
                 {
                     PBox(l0, b0, l1, b1, 0.02f, DOOR_H - 0.03f, mat, 1);
                     if (glass) PBox(l0 + 0.1f, b0 - 0.002f, l1 - 0.1f, b1 + 0.002f, 0.4f, DOOR_H - 0.2f, "glass", 1);
                     float hx = side > 0 ? l1 - 0.08f : l0 + 0.08f;
-                    PBox(hx - 0.01f, b0 - 0.05f, hx + 0.01f, b1 + 0.05f, 1.0f, 1.02f, "chrome", 2);
+                    _k.Model(T(hx, (b0 + b1) / 2f, 0f, 1.02f) * MapKit.Rot(Vector3.up, side > 0 ? 0f : Mathf.PI), "doorhandle", 2);
                 }
             }
         }
@@ -567,9 +632,9 @@ namespace FF
                 }
             }
             var ct = MapKit.Move(c);
-            _k.Cyl(ct, new Vector3(0, 0.0075f, 0), ROUND_R, ROUND_R, 0.015f, "planks", 0, 24);
-            _k.Cyl(ct, new Vector3(0, WALL_H + 0.1f, 0), ROUND_R, ROUND_R, 0.2f, "ceiling", 0, 24);
-            _k.Cyl(ct, new Vector3(0, WALL_H + 0.25f, 0), ROUND_R, ROUND_R, 0.1f, "gravel", 0, 24);
+            _k.Cyl(ct, new Vector3(0, 0.005f, 0), ROUND_R, ROUND_R, 0.015f, "planks", 0, 24);
+            _k.Cyl(ct, new Vector3(0, WALL_H + 0.102f, 0), ROUND_R, ROUND_R, 0.2f, "ceiling", 0, 24);
+            _k.Cyl(ct, new Vector3(0, WALL_H + 0.248f, 0), ROUND_R, ROUND_R, 0.1f, "gravel", 0, 24);
             Props.RoundTable(_k, T(RoundCenter.x, RoundCenter.y + 0.9f), 0.75f);
             Props.Pendant(_k, T(RoundCenter.x, RoundCenter.y + 0.9f), WALL_H, 1.1f);
         }
@@ -844,6 +909,19 @@ namespace FF
             // Klokken
             foreach (var c in new[] { new Vector3(18.55f, 2.0f, -90), new Vector3(31.0f, 8.60f, 0), new Vector3(43.0f, 10.60f, 0) })
                 Hang(c.x, c.y, c.z, 0.35f, 2.4f, t => Props.Clock(k, t));
+            // Schakelaars naast de deuren en stopcontacten in de kamers
+            foreach (var w in WallsH)
+                if (w.Out == 0)
+                    foreach (var d in w.Doors)
+                    {
+                        float dx = d.Mid + (d.Width > 0 ? d.Width : DOOR) / 2f + 0.18f;
+                        Hang(dx, d.Side > 0 ? w.A1 : w.A0, d.Side > 0 ? 0f : 180f, 0.1f, 1.25f, t => Props.LightSwitch(k, t));
+                    }
+            foreach (var r in Rooms)
+            {
+                float mx = (r.X0 + r.X1) / 2f + 0.9f;
+                Hang(mx, r.Z0 < 1f ? 8.40f : 12.50f, r.Z0 < 1f ? 180f : 0f, 0.2f, 0.32f, t => Props.Socket(k, t));
+            }
             // Brandblussers
             foreach (var e in new[] { new Vector3(1.5f, 11.30f, 180), new Vector3(21.5f, 12.30f, 180), new Vector3(38.3f, 10.40f, 180), new Vector3(30.85f, 15.0f, -90), new Vector3(43.49f, 7.0f, 90) })
                 Hang(e.x, e.y, e.z, 0.3f, 0f, t => Props.Extinguisher(k, t));

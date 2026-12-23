@@ -168,8 +168,8 @@ namespace FF
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = shadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
-            mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.BlendProbes;
+            mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Simple;
             return go;
         }
     }

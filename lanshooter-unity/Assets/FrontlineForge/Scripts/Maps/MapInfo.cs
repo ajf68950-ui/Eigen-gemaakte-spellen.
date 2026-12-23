@@ -23,6 +23,11 @@ namespace FF
         public Color AmbientEquator = new Color(0.30f, 0.27f, 0.23f);
         public Color AmbientGround = new Color(0.14f, 0.12f, 0.10f);
 
+        [Header("Lucht")]
+        [Tooltip("Skybox-materiaal. Leeg = effen lucht.")]
+        public Material Sky;
+        [Range(0f, 1.5f)] public float Reflections = 1f;
+
         [Header("Mist")]
         public bool Fog = true;
         public Color FogColor = new Color(0.62f, 0.66f, 0.70f);
@@ -41,6 +46,10 @@ namespace FF
             RenderSettings.fogColor = FogColor;
             RenderSettings.fogStartDistance = FogStart;
             RenderSettings.fogEndDistance = FogEnd;
+            RenderSettings.skybox = Sky;
+            RenderSettings.reflectionIntensity = Reflections;
+            var baked = GetComponent<BakedLight>();
+            if (baked != null) baked.Apply();
             foreach (var l in GetComponentsInChildren<Light>(true))
                 if (l.type == LightType.Directional) { RenderSettings.sun = l; break; }
         }

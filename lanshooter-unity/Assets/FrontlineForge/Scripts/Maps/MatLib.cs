@@ -15,9 +15,9 @@ namespace FF
         struct Def
         {
             public string Tex; public float Tile; public Color Col; public float Rough; public float Normal;
-            public float Metal; public bool Glass; public Color Emission; public bool NoShadow;
+            public float Metal; public bool Glass; public Color Emission; public bool NoShadow; public bool Cutout;
             public Def(string tex, float tile, Color col, float rough, float normal, float metal = 0f)
-            { Tex = tex; Tile = tile; Col = col; Rough = rough; Normal = normal; Metal = metal; Glass = false; Emission = Color.black; NoShadow = false; }
+            { Tex = tex; Tile = tile; Col = col; Rough = rough; Normal = normal; Metal = metal; Glass = false; Emission = Color.black; NoShadow = false; Cutout = false; }
         }
 
         static Color C(float r, float g, float b, float a = 1f) => new Color(r, g, b, a);
@@ -87,6 +87,27 @@ namespace FF
             ["art1"] = new Def("art1", 1, C(1, 1, 1), 0.7f, 0),
             ["art2"] = new Def("art2", 1, C(1, 1, 1), 0.7f, 0),
             ["art3"] = new Def("art3", 1, C(1, 1, 1), 0.7f, 0),
+            ["leafcard"] = new Def("leafcard", 1, C(1, 1, 1), 0.75f, 0) { Cutout = true },
+            ["grasscard"] = new Def("grasscard", 1, C(1, 1, 1), 0.9f, 0) { Cutout = true, NoShadow = true },
+            ["plantcard"] = new Def("plantcard", 1, C(1, 1, 1), 0.5f, 0) { Cutout = true },
+            ["leaves_core"] = new Def("", 1, C(0.10f, 0.13f, 0.06f), 1.0f, 0),
+            ["car_glass"] = new Def("", 1, C(0.05f, 0.06f, 0.07f), 0.05f, 0, 0.1f),
+            ["lamp_off"] = new Def("", 1, C(0.80f, 0.82f, 0.84f), 0.12f, 0, 0.5f),
+            ["red_glass"] = new Def("", 1, C(0.55f, 0.03f, 0.03f), 0.12f, 0),
+            ["plate"] = new Def("", 1, C(0.93f, 0.72f, 0.08f), 0.5f, 0),
+            ["ceramic_grey"] = new Def("", 1, C(0.36f, 0.37f, 0.38f), 0.45f, 0),
+            ["shell_wood"] = new Def("wood", 1.0f, C(1.05f, 1.0f, 0.92f), 0.4f, 0.1f),
+            ["shell_blue"] = new Def("", 1, C(0.16f, 0.26f, 0.42f), 0.42f, 0),
+            ["shell_red"] = new Def("", 1, C(0.50f, 0.13f, 0.10f), 0.42f, 0),
+            ["shell_grey"] = new Def("", 1, C(0.34f, 0.35f, 0.37f), 0.42f, 0),
+            ["shell_green"] = new Def("", 1, C(0.27f, 0.40f, 0.28f), 0.42f, 0),
+            ["shell_black"] = new Def("", 1, C(0.09f, 0.09f, 0.10f), 0.42f, 0),
+            ["wall_low"] = new Def("plaster", 2.0f, C(0.62f, 0.68f, 0.66f), 0.55f, 0.3f),
+            ["concrete"] = new Def("concrete", 2.0f, C(1, 1, 1), 0.9f, 0.8f),
+            ["container_blue"] = new Def("paint", 2.0f, C(0.13f, 0.25f, 0.42f), 0.6f, 0.5f),
+            ["container_red"] = new Def("paint", 2.0f, C(0.46f, 0.14f, 0.09f), 0.6f, 0.5f),
+            ["container_green"] = new Def("paint", 2.0f, C(0.16f, 0.30f, 0.20f), 0.6f, 0.5f),
+            ["curb"] = new Def("pavement", 2.4f, C(0.88f, 0.88f, 0.86f), 0.9f, 0.4f),
             ["glass"] = new Def("", 1, C(0.70f, 0.85f, 0.95f, 0.25f), 0.05f, 0) { Glass = true, NoShadow = true },
             ["screen"] = new Def("", 1, C(0.05f, 0.08f, 0.12f), 0.2f, 0) { Emission = C(0.20f, 0.35f, 0.55f), NoShadow = true },
             ["sign_green"] = new Def("", 1, C(0.10f, 0.60f, 0.25f), 0.5f, 0) { Emission = C(0.10f, 0.80f, 0.30f), NoShadow = true },
@@ -94,7 +115,7 @@ namespace FF
         };
 
         static readonly Dictionary<string, Material> Cache = new Dictionary<string, Material>();
-        static Material _lit, _litNormal, _litEmissive, _glass, _unlit;
+        static Material _lit, _litNormal, _litEmissive, _glass, _unlit, _cutout, _litMask;
 
         static Material Template(ref Material slot, string name, string shader)
         {
@@ -116,6 +137,14 @@ namespace FF
         public static Material GlassTemplate => Template(ref _glass, "_glass", "Universal Render Pipeline/Lit");
         public static Material UnlitTemplate => Template(ref _unlit, "_unlit", "Universal Render Pipeline/Unlit");
 
+        public static Material CutoutTemplate => Template(ref _cutout, "_cutout", "Universal Render Pipeline/Lit");
+        public static Material LitMask => Template(ref _litMask, "_lit_mask", "Universal Render Pipeline/Lit");
+
+        /// <summary>Glad genoeg om de weerspiegeling van de ruimte in te zien.</summary>
+        public static bool IsShiny(string name) => Defs.TryGetValue(name, out var d) && d.Rough < 0.6f;
+        public static bool IsGlass(string name) => Defs.TryGetValue(name, out var d) && d.Glass;
+        public static bool IsCutout(string name) => Defs.TryGetValue(name, out var d) && d.Cutout;
+
         public static bool Has(string name) => Defs.ContainsKey(name);
         public static float Tile(string name) => Defs.TryGetValue(name, out var d) ? d.Tile : 1f;
         public static bool IsTextured(string name) => Defs.TryGetValue(name, out var d) && d.Tex != "";
@@ -130,19 +159,32 @@ namespace FF
             Texture2D tex = d.Tex != "" ? Resources.Load<Texture2D>("FFTextures/" + d.Tex) : null;
             Texture2D nrm = d.Tex != "" && d.Normal > 0 ? Resources.Load<Texture2D>("FFTextures/" + d.Tex + "_n") : null;
 
-            Material baseMat = d.Glass ? GlassTemplate : d.Emission.maxColorComponent > 0 ? LitEmissive : nrm != null ? LitNormal : Lit;
+            // Masker (metaal R, schaduw in naden G, gladheid A) bij fotomaterialen
+            Texture2D mask = nrm != null ? Resources.Load<Texture2D>("FFTextures/" + d.Tex + "_m") : null;
+
+            Material baseMat = d.Cutout ? CutoutTemplate : mask != null ? LitMask : d.Glass ? GlassTemplate : d.Emission.maxColorComponent > 0 ? LitEmissive : nrm != null ? LitNormal : Lit;
             m = new Material(baseMat) { name = "FF_" + name };
             m.SetColor("_BaseColor", d.Col);
             m.SetTexture("_BaseMap", tex != null ? tex : Texture2D.whiteTexture);
             m.SetFloat("_Smoothness", 1f - d.Rough);
             m.SetFloat("_Metallic", d.Metal);
+            if (mask != null)
+            {
+                m.SetTexture("_MetallicGlossMap", mask);
+                m.SetTexture("_OcclusionMap", mask);
+                m.SetFloat("_OcclusionStrength", 0.8f);
+                // Bij een masker is dit een vermenigvuldiger: hoe lager Rough, hoe gladder.
+                m.SetFloat("_Smoothness", Mathf.Clamp01(1.25f - 0.5f * d.Rough));
+                m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                m.EnableKeyword("_OCCLUSIONMAP");
+            }
             if (nrm != null)
             {
                 m.SetTexture("_BumpMap", nrm);
                 m.SetFloat("_BumpScale", d.Normal);
                 m.EnableKeyword("_NORMALMAP");
             }
-            else if (!d.Glass && d.Emission.maxColorComponent <= 0)
+            else if (!d.Glass && !d.Cutout && d.Emission.maxColorComponent <= 0)
             {
                 m.SetTexture("_BumpMap", null);
                 m.DisableKeyword("_NORMALMAP");
@@ -151,9 +193,46 @@ namespace FF
             {
                 m.SetColor("_EmissionColor", d.Emission);
                 m.EnableKeyword("_EMISSION");
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;   // schermen en lampen lichten mee in het gebakken licht
             }
             Cache[name] = m;
+            return m;
+        }
+
+        static readonly Dictionary<string, Material> VertexCache = new Dictionary<string, Material>();
+        static Shader _vertexLit;
+
+        /// <summary>Zelfde materiaal, maar met gebakken licht per hoekpunt (meubels, auto's, groen).</summary>
+        public static Material GetVertexLit(string name)
+        {
+            if (VertexCache.TryGetValue(name, out var m) && m != null) return m;
+            if (_vertexLit == null) _vertexLit = Resources.Load<Shader>("FFVertexLit") ?? Shader.Find("FF/VertexLit");
+            if (_vertexLit == null) return Get(name);
+            if (!Defs.TryGetValue(name, out var d)) d = new Def("", 1, Color.magenta, 0.5f, 0);
+            m = new Material(_vertexLit) { name = "FFV_" + name };
+            m.SetColor("_BaseColor", d.Col);
+            m.SetFloat("_Metallic", d.Metal);
+            m.SetFloat("_Smoothness", 1f - d.Rough);
+            if (d.Tex != "")
+            {
+                m.SetTexture("_BaseMap", Resources.Load<Texture2D>("FFTextures/" + d.Tex));
+                var nrm = d.Normal > 0 ? Resources.Load<Texture2D>("FFTextures/" + d.Tex + "_n") : null;
+                if (nrm != null) { m.SetTexture("_BumpMap", nrm); m.SetFloat("_BumpScale", d.Normal); m.EnableKeyword("_NORMALMAP"); }
+                var mask = nrm != null ? Resources.Load<Texture2D>("FFTextures/" + d.Tex + "_m") : null;
+                if (mask != null)
+                {
+                    m.SetTexture("_MetallicGlossMap", mask);
+                    m.SetFloat("_Smoothness", Mathf.Clamp01(1.25f - 0.5f * d.Rough));
+                    m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                }
+            }
+            if (d.Cutout) { m.EnableKeyword("_ALPHATEST_ON"); m.SetFloat("_Cull", 0f); m.SetFloat("_Cutoff", 0.4f); m.doubleSidedGI = true; }
+            if (d.Emission.maxColorComponent > 0)
+            {
+                m.SetColor("_EmissionColor", d.Emission);
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            }
+            VertexCache[name] = m;
             return m;
         }
 
