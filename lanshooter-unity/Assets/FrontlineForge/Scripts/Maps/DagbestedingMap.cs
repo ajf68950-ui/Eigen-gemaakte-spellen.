@@ -318,6 +318,7 @@ namespace FF
             {
                 float x = k.Rand(-15.3f, 69.3f), z = k.Rand(-7.4f, 40.0f);
                 if (x > -0.3f && x < 52f && z > -0.3f && z < 21.2f) continue;
+                if (new Vector2(x - RoundCenter.x, z - RoundCenter.y).magnitude < ROUND_R + 0.4f) continue; // ronde erker
                 float near = 9f; bool on = false;
                 foreach (var h in hard)
                 {
