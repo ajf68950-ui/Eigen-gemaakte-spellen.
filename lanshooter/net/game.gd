@@ -125,6 +125,8 @@ func client_ready(pname: String, _spectator: bool) -> void:
 	for other in infos:
 		if other != id:
 			spawn_remote.rpc_id(id, other, infos[other].name, infos[other].team, _pos_of(other))
+			if players.has(other) and not overdrive.on:   # anders loopt die speler zonder wapen
+				$Combat.spawned.rpc_id(id, other, $Combat.loadout.get(other, Weapons.DEFAULT), $Combat.health[other])
 
 	var pos := Vector3.ZERO
 	if team != SPECTATOR:
