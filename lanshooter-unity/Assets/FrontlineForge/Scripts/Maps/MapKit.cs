@@ -90,6 +90,10 @@ namespace FF
 
         static readonly Vector3[] BoxN = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
 
+        /// <summary>Zijvlakken die Box overslaat (verborgen tussen aansluitende blokken). Anders lekt hun donkere licht in de lightmap.</summary>
+        public bool SkipXMin, SkipXMax, SkipZMin, SkipZMax;
+        bool Skipped(Vector3 n) => n.x < -0.5f && SkipXMin || n.x > 0.5f && SkipXMax || n.z < -0.5f && SkipZMin || n.z > 0.5f && SkipZMax;
+
         public void Box(Matrix4x4 t, Vector3 center, Vector3 size, string mat, int tier = 1, float bevel = 0f, bool solid = false)
         {
             if (solid) Collide(t * Move(center), size);
@@ -101,6 +105,7 @@ namespace FF
             bool art = MatLib.IsArt(mat);
             foreach (var n in BoxN)
             {
+                if (Skipped(n)) continue;
                 // Twee assen in het vlak van dit zijvlak
                 Vector3 u = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.up;
                 Vector3 v = Vector3.Cross(n, u);

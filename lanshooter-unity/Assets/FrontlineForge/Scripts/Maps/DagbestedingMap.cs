@@ -159,8 +159,14 @@ namespace FF
             int nz = Mathf.Max(1, Mathf.CeilToInt((z1 - z0) / 3f));
             for (int i = 0; i < nx; i++)
                 for (int j = 0; j < nz; j++)
+                {
+                    // Alleen de buitenrand krijgt zijvlakken (plattegrond-z loopt andersom dan Unity-z)
+                    _k.SkipXMin = i > 0; _k.SkipXMax = i < nx - 1;
+                    _k.SkipZMax = j > 0; _k.SkipZMin = j < nz - 1;
                     PBox(Mathf.Lerp(x0, x1, (float)i / nx), Mathf.Lerp(z0, z1, (float)j / nz),
                         Mathf.Lerp(x0, x1, (float)(i + 1) / nx), Mathf.Lerp(z0, z1, (float)(j + 1) / nz), y0, y1, mat);
+                }
+            _k.SkipXMin = _k.SkipXMax = _k.SkipZMin = _k.SkipZMax = false;
         }
 
         // ------------------------------------------------------------ bouwen
@@ -200,6 +206,13 @@ namespace FF
             // Terrein naar de luchtfoto (adres bewust weggelaten). Gras met botsing,
             // hek rondom, straat oostelijk buiten het hek.
             PBox(-17.0f, -9.0f, 78.0f, 42.0f, -1.0f, 0.0f, "grass", 0, true);
+            // Grasland rondom tot voorbij de mist, anders houdt de wereld op bij het hek (zonder botsing)
+            _k.SkipXMin = _k.SkipXMax = _k.SkipZMin = _k.SkipZMax = true;
+            PBox(-177.0f, -169.0f, 238.0f, -9.0f, -0.5f, -0.02f, "grass");
+            PBox(-177.0f, 42.0f, 238.0f, 202.0f, -0.5f, -0.02f, "grass");
+            PBox(-177.0f, -9.0f, -17.0f, 42.0f, -0.5f, -0.02f, "grass");
+            PBox(78.0f, -9.0f, 238.0f, 42.0f, -0.5f, -0.02f, "grass");
+            _k.SkipXMin = _k.SkipXMax = _k.SkipZMin = _k.SkipZMax = false;
             float[][] paths =
             {
                 new[] { -1.6f, -1.6f, 47.59f, 0.0f }, new[] { -1.6f, 0.0f, 0.0f, 24.4f }, new[] { 0.0f, 20.84f, 27.09f, 22.4f },

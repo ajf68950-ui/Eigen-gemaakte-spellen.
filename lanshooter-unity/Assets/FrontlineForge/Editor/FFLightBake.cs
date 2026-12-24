@@ -146,6 +146,8 @@ namespace FF.EditorTools
                 r.stitchLightmapSeams = true;
                 // Buiten is een kleinere resolutie genoeg
                 r.scaleInLightmap = Roofed(r.bounds.center + Vector3.up * 0.3f) || r.bounds.size.y > 1f ? 1f : 0.45f;
+                // Grasland buiten het hek: bijna geen lightmap nodig
+                if (Mathf.Max(r.bounds.size.x, r.bounds.size.z) > 120f) r.scaleInLightmap = 0.03f;
                 mapped.Add(r);
             }
 
@@ -162,8 +164,8 @@ namespace FF.EditorTools
                 mixedBakeMode = MixedLightingMode.Shadowmask,
                 lightmapper = LightingSettings.Lightmapper.ProgressiveGPU,
                 directionalityMode = LightmapsMode.NonDirectional,
-                lightmapResolution = 14f,
-                lightmapPadding = 3,
+                lightmapResolution = 20f,
+                lightmapPadding = 4,
                 lightmapMaxSize = 2048,
                 directSampleCount = 64,
                 indirectSampleCount = 512,
@@ -263,10 +265,37 @@ namespace FF.EditorTools
                     var c = res[0] * near;
                     col[i] = new Color(Mathf.Max(0, c.r), Mathf.Max(0, c.g), Mathf.Max(0, c.b), s);
                 }
+                if (leaf || r.sharedMaterial.name.EndsWith("leaves_core")) FillDark(v, col);
                 mesh.colors = col;
                 EditorUtility.SetDirty(mesh);
                 r.sharedMaterial.SetFloat("_BakedVertex", 1f);
                 EditorUtility.SetDirty(r.sharedMaterial);
+            }
+        }
+
+        /// <summary>Punten midden in een struik krijgen geen licht: neem het gemiddelde van verlichte punten binnen 0,5 m.</summary>
+        static void FillDark(Vector3[] v, Color[] col)
+        {
+            const float R = 0.5f, Dark = 0.03f;
+            var grid = new Dictionary<Vector3Int, List<int>>();
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (col[i].maxColorComponent < Dark) continue;
+                var c = Vector3Int.FloorToInt(v[i] / R);
+                if (!grid.TryGetValue(c, out var l)) grid[c] = l = new List<int>();
+                l.Add(i);
+            }
+            var old = (Color[])col.Clone();
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (old[i].maxColorComponent >= Dark) continue;
+                var c = Vector3Int.FloorToInt(v[i] / R);
+                var sum = Vector3.zero; int n = 0;
+                for (int k = 0; k < 27; k++)
+                    if (grid.TryGetValue(c + new Vector3Int(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1), out var l))
+                        foreach (int j in l)
+                            if ((v[j] - v[i]).sqrMagnitude < R * R) { sum += new Vector3(old[j].r, old[j].g, old[j].b); n++; }
+                if (n > 0) col[i] = new Color(sum.x / n, sum.y / n, sum.z / n, old[i].a);
             }
         }
 
@@ -358,6 +387,9 @@ namespace FF.EditorTools
         {
             Directory.CreateDirectory(SkyDir);
             string path = SkyDir + "/lucht.mat";
+            // Zonder mipmaps: anders loopt er een lichte streep door de lucht waar de foto rond is
+            foreach (var ext in new[] { ".hdr", ".exr" })
+                if (AssetImporter.GetAtPath(SkyDir + "/lucht" + ext) is TextureImporter ti && ti.mipmapEnabled) { ti.mipmapEnabled = false; ti.SaveAndReimport(); }
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(SkyDir + "/lucht.hdr") ?? AssetDatabase.LoadAssetAtPath<Texture2D>(SkyDir + "/lucht.exr");
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             var shader = Shader.Find(tex != null ? "Skybox/Panoramic" : "Skybox/Procedural");
@@ -426,7 +458,7 @@ namespace FF.EditorTools
         static readonly (string name, Vector3 pos, Vector3 look)[] Shots =
         {
             // plattegrond-meters: x, hoogte, z
-            ("gang", new Vector3(8f, 1.65f, 10.6f), new Vector3(24f, 1.3f, 10.3f)), ("zaal", new Vector3(7.2f, 1.7f, 7.6f), new Vector3(15f, 0.9f, 2f)),
+            ("gang", new Vector3(8f, 1.65f, 10.6f), new Vector3(24f, 1.3f, 10.3f)), ("zaal", new Vector3(8.8f, 1.7f, 6.9f), new Vector3(15f, 0.9f, 2f)),
             ("bar", new Vector3(36f, 1.7f, 11.5f), new Vector3(47f, 1f, 17f)), ("kantoor", new Vector3(38.6f, 1.7f, 7.4f), new Vector3(33f, 0.8f, 1f)),
             ("zuid", new Vector3(25f, 1.7f, 27f), new Vector3(4f, 1.6f, 20f)), ("parkeer", new Vector3(-0.6f, 1.6f, 33.2f), new Vector3(4f, 0.7f, 37f)),
             ("wc", new Vector3(31.6f, 1.65f, 18.4f), new Vector3(33.4f, 1f, 12f)), ("lounge", new Vector3(22.2f, 1.6f, 19.8f), new Vector3(19.4f, 0.8f, 14f)),

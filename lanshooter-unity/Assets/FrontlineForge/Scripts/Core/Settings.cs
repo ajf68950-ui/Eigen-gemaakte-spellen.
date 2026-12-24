@@ -82,10 +82,12 @@ namespace FF
             get => PlayerPrefs.GetFloat("ff.volume", 0.8f);
             set { PlayerPrefs.SetFloat("ff.volume", Mathf.Clamp01(value)); AudioListener.volume = Volume; }
         }
+        /// <summary>Alleen voor testen: -kwaliteit 0..2 op de opdrachtregel, zonder de bewaarde keuze te veranderen.</summary>
+        static readonly int TestQuality = ArgInt("kwaliteit", null, -1);
         /// <summary>0 = Laag, 1 = Midden, 2 = Hoog.</summary>
         public static int Quality
         {
-            get => PlayerPrefs.GetInt("ff.quality", 1);
+            get => TestQuality >= 0 ? Mathf.Min(TestQuality, 2) : PlayerPrefs.GetInt("ff.quality", 1);
             set => PlayerPrefs.SetInt("ff.quality", Mathf.Clamp(value, 0, 2));
         }
         public static bool Fullscreen

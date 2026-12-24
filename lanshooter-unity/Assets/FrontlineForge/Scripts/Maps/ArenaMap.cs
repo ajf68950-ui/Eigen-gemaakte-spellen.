@@ -97,8 +97,9 @@ namespace FF
                 // Bomen buiten de muur
                 for (int i = 0; i < 6; i++) Props.Tree(k, At(-27f + i * 10.7f, 34f + (i % 2) * 2.5f, i * 50f), 6.5f + (i % 3) * 0.8f);
                 for (int i = 0; i < 4; i++) Props.Tree(k, At(34.5f + (i % 2) * 2f, -20f + i * 12f, i * 70f), 7f - (i % 2));
-                k.Box(I, new Vector3(0, -0.55f, s * 45f), new Vector3(120f, 1f, 30f), "grass", 0);
-                k.Box(I, new Vector3(s * 45f, -0.55f, 0), new Vector3(30f, 1f, 60f), "grass", 0);
+                // Grasland tot voorbij de mist
+                k.Box(I, new Vector3(0, -0.55f, s * 130f), new Vector3(460f, 1f, 200f), "grass", 0);
+                k.Box(I, new Vector3(s * 130f, -0.55f, 0), new Vector3(200f, 1f, 60f), "grass", 0);
             }
             if (visuals)
                 for (int i = 0; i < 160; i++)   // onkruid langs de muren

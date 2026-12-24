@@ -40,7 +40,7 @@ namespace FF
         {
             int q = Settings.Quality;
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 144;
+            Application.targetFrameRate = Settings.HasFlag("geenlimiet") ? -1 : 144;   // -geenlimiet: beeldsnelheid meten
             QualitySettings.lodBias = new[] { 0.7f, 1f, 1.5f }[q];
 #if UNITY_2022_2_OR_NEWER
             QualitySettings.globalTextureMipmapLimit = q == 0 ? 1 : 0;   // Laag: halve texturen
