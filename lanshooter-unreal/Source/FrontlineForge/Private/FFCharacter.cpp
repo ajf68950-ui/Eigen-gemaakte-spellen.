@@ -1013,33 +1013,50 @@ void AFFCharacter::AnimateBody(float Dt)
 	WalkPhase += Dt * Speed / (Lying > 0.5f ? 20.f : 55.f);
 	const float Wave = FMath::Sin(WalkPhase);
 	const float Swing = Wave * 32.f * Move;
-	const float Hip = 70.f * Crouched - 70.f * FMath::Sin(Lying * PI);     // onderweg naar liggen: door de knieen
-	const float Knee = -110.f * Crouched;
 	const float AimPitch = FRotator::NormalizeAxis(GetBaseAimRotation().Pitch);
 
 	// Lichaam: voeten op de grond, liggend voorover met de heup achter je
 	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	const float Drop = 37.f * FMath::Clamp(Low, 0.f, 1.f);
-	const FRotator BodyRot(-90.f * Lying, 0.f, 0.f);
-	const FVector HipAt = FMath::Lerp(FVector(0.f, 13.f * L, 95.f - Drop), FVector(-46.f, 0.f, 20.f), Lying);
+	// Heup zo hoog dat de voorste voet op de grond blijft, onderweg naar liggen op de knieen
+	constexpr float ThighLen = 45.f, FootLen = 49.5f, KneeRest = 10.f;
+	const float Down = FMath::Clamp(Low, 0.f, 1.f);
+	const float Still = 1.f - FMath::Clamp(Speed / 100.f, 0.f, 1.f);     // stil = op een knie, lopend = door de knieen
+	const float KneelHeight = FootLen + ThighLen * FMath::Cos(FMath::DegreesToRadians(86.f * Down));
+	float HipHeight = FMath::Lerp(95.f - 37.f * Down, KneelHeight, Still * Down);
+	HipHeight = FMath::Lerp(HipHeight, 17.f, FMath::SmoothStep(0.f, 0.9f, Lying));
+	const float Over = 90.f * Lying * (1.25f - 0.25f * Lying);            // voorover, iets sneller dan de heup zakt
+	const FRotator BodyRot(-Over, 0.f, 0.f);
+	const FVector HipAt(-46.f * Lying, 13.f * L, HipHeight);
 	BodyRoot->SetRelativeRotation(BodyRot);
 	BodyRoot->SetRelativeLocation(FVector(0.f, 0.f, -Half) + HipAt - BodyRot.RotateVector(FVector(0.f, 0.f, 95.f)));
 
-	// Benen: lopen en hurken, of plat gespreid en om en om optrekken (kruipen)
+	// Benen: hoeken vanaf recht omlaag, positief = naar achteren
+	const float OnKnee = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp((HipHeight - KneeRest) / ThighLen, 0.f, 1.f)));
 	const float Crawl = FMath::Clamp(Speed / 70.f, 0.f, 1.f) * Lying;
 	const auto Leg = [&](USceneComponent* Thigh, USceneComponent* Shin, float Side, float S)
 	{
-		const float Pull = FMath::Max(0.f, S) * Crawl;
+		float T = Side * Swing, K = T + FMath::Max(0.f, S) * 45.f * Move;
+		// Hurken: lopend door beide knieen, stil met links voor en rechts op de knie
+		const float LowT = FMath::Lerp(T - 62.f, Side < 0.f ? -86.f : OnKnee, Still);
+		const float LowK = FMath::Lerp(K + 43.f, Side < 0.f ? 0.f : 100.f, Still);
+		T = FMath::Lerp(T, LowT, Down);
+		K = FMath::Lerp(K, LowK, FMath::Pow(Down, 0.6f));               // voet eerst optillen, dan zakken
+		// Liggen: beide knieen op de grond en dan naar achteren schuiven
+		T = FMath::Lerp(T, OnKnee, FMath::SmoothStep(0.f, 0.35f, Lying));
+		K = FMath::Lerp(K, 100.f, FMath::SmoothStep(0.f, 0.15f, Lying));
+		const float Pull = FMath::Max(0.f, S) * Crawl;                   // kruipen: om en om optrekken
+		// Leunen: de ene voet blijft staan, de andere stapt opzij
+		const float LeanRoll = L * Side < 0.f ? 8.f * L : 0.f;
 		Thigh->SetRelativeLocation(FVector(0.f, 11.f * Side, 95.f));
-		Thigh->SetRelativeRotation(FRotator(Hip - Side * Swing, 0.f, 8.f * L - Side * (8.f * Lying + 48.f * Pull)));
-		Shin->SetRelativeRotation(FRotator(Knee - FMath::Max(0.f, S) * 45.f * Move, 0.f, Side * 70.f * Pull));
+		Thigh->SetRelativeRotation(FRotator(Over - T, 0.f, LeanRoll - Side * (8.f * Lying + 48.f * Pull)));
+		Shin->SetRelativeRotation(FRotator(T - K, 0.f, Side * 70.f * Pull));
 	};
 	Leg(LegL, KneeL, -1.f, -Wave);
 	Leg(LegR, KneeR, 1.f, Wave);
 
 	// Bovenlijf: opzij bij leunen, borst iets van de grond bij liggen
 	Upper->SetRelativeRotation(FRotator(14.f * Lying, 0.f, 24.f * L));
-	Torso->SetRelativeRotation(FRotator((AimPitch * 0.25f + 8.f * Crouched) * (1.f - Lying), 0.f, 0.f));
+	Torso->SetRelativeRotation(FRotator((AimPitch * 0.25f + 8.f * Crouched * (1.f - Still)) * (1.f - Lying), 0.f, 0.f));
 	Head->SetRelativeRotation(FRotator(AimPitch * 0.6f + 76.f * Lying, 0.f, -8.f * L));
 	ArmR->SetRelativeRotation(FRotator(72.f + AimPitch, 0.f, -10.f));
 	ArmL->SetRelativeRotation(FRotator(80.f + AimPitch, 0.f, 25.f));
@@ -1055,7 +1072,7 @@ void AFFCharacter::AnimateBody(float Dt)
 	const FQuat Yaw = GetActorQuat();
 	const FVector Gun = GetFeet() + Yaw.RotateVector(FVector(52.f, 9.f, 26.f));
 	const FQuat GunRot = Yaw * FRotator(AimPitch, 0.f, 0.f).Quaternion();
-	TPWeaponRoot->SetWorldLocationAndRotation(FMath::Lerp(TPWeaponRoot->GetComponentLocation(), Gun, Lying), FQuat::Slerp(TPWeaponRoot->GetComponentQuat(), GunRot, Lying));
+	TPWeaponRoot->SetWorldLocationAndRotation(FMath::Lerp(TPWeaponRoot->GetComponentLocation(), Gun, Lying), FQuat::Slerp(TPWeaponRoot->GetComponentQuat(), GunRot, FMath::Min(1.f, Lying * 4.f)));
 	const auto Reach = [&](USceneComponent* A, const FVector& OnGun)
 	{
 		const FVector To = TPWeaponRoot->GetComponentLocation() + TPWeaponRoot->GetComponentQuat().RotateVector(OnGun) - A->GetComponentLocation();

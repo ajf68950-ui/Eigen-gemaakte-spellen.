@@ -356,32 +356,45 @@ namespace FF
             float cr = Mathf.Clamp01(Low) * (1f - pr);
             float up = 1f - pr, lean = new BodyPose(Low, Lean, 0).LeanNow;
 
-            // Benen
-            float hipY = Mathf.Lerp(0.95f, 0.62f, Mathf.Clamp01(Low)) - Mathf.Abs(c2) * 0.025f * amount;
-            hipY = Mathf.Lerp(hipY, 0.2f, pr);
-            _hips.localPosition = new Vector3(0.13f * lean, hipY, Mathf.Lerp(-0.08f * cr, -0.5f, pr * (2f - pr)));
-            float kneel = 70f * Mathf.Sin(pr * Mathf.PI);      // onderweg naar liggen: door de knieën
-            var hips = Quaternion.Euler(90f * pr, 0, -6f * lean);
+            // Heup: zo hoog dat de voorste voet op de grond blijft, onderweg naar liggen op de knieën
+            const float thighLen = 0.44f, footLen = 0.49f, kneeRest = 0.075f;
+            float down = Mathf.Clamp01(Low), still = 1f - Mathf.Clamp01(speed);    // stil = op één knie, lopend = door de knieën
+            float joint = footLen + thighLen * Mathf.Cos(86f * down * Mathf.Deg2Rad);
+            joint = Mathf.Lerp(Mathf.Lerp(0.91f, 0.58f, down) - Mathf.Abs(c2) * 0.025f * amount, joint, still * down);
+            joint = Mathf.Lerp(joint, 0.16f, Ease(0f, 0.9f, pr));
+            _hips.localPosition = new Vector3(0.13f * lean, joint + 0.04f * up, Mathf.Lerp(-0.08f * cr, -0.5f, pr * (2f - pr)));
+            float over = 90f * pr * (1.25f - 0.25f * pr);       // voorover, iets sneller dan de heup zakt
+            var hips = Quaternion.Euler(over, 0, -6f * lean);
             _hips.localRotation = hips;
-            _thighL.localRotation = Quaternion.Euler(-swing * s - 62f * cr + kneel, 0, -2f - 2f * lean);
-            _thighR.localRotation = Quaternion.Euler(swing * s - 62f * cr + kneel, 0, 2f - 2f * lean);
-            _shinL.localRotation = Quaternion.Euler(Mathf.Max(0f, -s) * 45f * amount + 105f * cr, 0, 0);
-            _shinR.localRotation = Quaternion.Euler(Mathf.Max(0f, s) * 45f * amount + 105f * cr, 0, 0);
+
+            // Benen: hoeken vanaf recht omlaag, positief = naar achteren
+            float onKnee = Mathf.Acos(Mathf.Clamp01((joint - kneeRest) / thighLen)) * Mathf.Rad2Deg;
+            float crawl = Mathf.Clamp01(speed / 0.7f) * pr;
+            void Leg(Transform thigh, Transform shin, float side, float wave)
+            {
+                float t = wave * swing, k = t + Mathf.Max(0f, wave) * 45f * amount;
+                // Hurken: lopend door beide knieën, stil met links voor en rechts op de knie
+                float lowT = Mathf.Lerp(t - 62f, side < 0 ? -86f : onKnee, still), lowK = Mathf.Lerp(k + 43f, side < 0 ? 0f : 100f, still);
+                t = Mathf.Lerp(t, lowT, down);
+                k = Mathf.Lerp(k, lowK, Mathf.Pow(down, 0.6f));       // voet eerst optillen, dan zakken
+                // Liggen: beide knieën op de grond en dan naar achteren schuiven
+                t = Mathf.Lerp(t, onKnee, Ease(0f, 0.35f, pr));
+                k = Mathf.Lerp(k, 100f, Ease(0f, 0.15f, pr));
+                float pull = Mathf.Max(0f, wave) * crawl;             // kruipen: om en om optrekken
+                // Leunen: de ene voet blijft staan, de andere stapt opzij
+                float spread = side * (2f + 6f * pr + 48f * pull) + (lean * side < 0f ? -2f : 6f) * lean;
+                thigh.localRotation = Quaternion.Euler(t - over, 0, spread);
+                shin.localRotation = Quaternion.Euler(k - t, 0, -side * 70f * pull);
+            }
+            Leg(_thighL, _shinL, -1f, -s);
+            Leg(_thighR, _shinR, 1f, s);
 
             // Bovenlijf volgt de kijkrichting omhoog/omlaag (wapen beweegt mee)
             float p = Mathf.Clamp(Pitch, -70f, 70f);
-            _spine.localRotation = Quaternion.Euler(0, 0, -18f * lean) * Quaternion.Euler(p * 0.55f * up + 10f * cr - 14f * pr, 0, 0);
-            _head.localRotation = Quaternion.Euler(p * Mathf.Lerp(0.4f, 0.7f, pr) - 68f * pr, 0, 8f * lean);
+            _spine.localRotation = Quaternion.Euler(0, 0, -18f * lean) * Quaternion.Euler(p * 0.55f * up + 10f * cr * (1f - still) - 17f * pr, 0, 0);
+            _head.localRotation = Quaternion.Euler(p * Mathf.Lerp(0.4f, 0.7f, pr) - 71f * pr, 0, 8f * lean);
 
-            // Armen: wapen vasthouden (GOK, eventueel finetunen)
-            float aim = Aiming ? 1f : 0f;
-            _armR.localRotation = Quaternion.Euler(-48f - 10f * aim, 0, 18f);
-            _foreR.localRotation = Quaternion.Euler(-62f - 8f * aim, -10f, 0);
-            _armL.localRotation = Quaternion.Euler(-72f - 8f * aim, 22f, -12f);
-            _foreL.localRotation = Quaternion.Euler(-28f, 8f, 0);
-
-            PoseWeapon(p, pr, lean);
-            if (pr > 0f) PoseProne(speed, pr);
+            PoseWeapon(p, pr);
 
             // Dood: omvallen
             if (_deathT > 0f)
@@ -394,40 +407,30 @@ namespace FF
             }
         }
 
-        /// <summary>Staand hangt het wapen aan de romp, liggend ligt het voor je op de grond.</summary>
-        void PoseWeapon(float pitch, float pr, float lean)
+        static float Ease(float from, float to, float x) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, x));
+
+        /// <summary>Staand hangt het wapen aan de romp, liggend ligt het voor je op de grond. Handen eraan.</summary>
+        void PoseWeapon(float pitch, float pr)
         {
-            var hold = new Vector3(0.13f * _width, 0.36f, 0.32f);
-            _weaponHolder.localPosition = hold;
+            _weaponHolder.localPosition = new Vector3(0.13f * _width, 0.36f + (Aiming ? 0.05f : 0f), 0.32f);
             _weaponHolder.localRotation = Quaternion.identity;
-            if (pr <= 0f) return;
-            var pos = transform.TransformPoint(new Vector3(0.09f, 0.24f, 0.5f));
-            var rot = transform.rotation * Quaternion.Euler(pitch, 0, 0);
-            _weaponHolder.SetPositionAndRotation(Vector3.Lerp(_weaponHolder.position, pos, pr), Quaternion.Slerp(_weaponHolder.rotation, rot, pr));
-        }
-
-        /// <summary>Liggen: benen plat gespreid, kruipen als je beweegt, handen aan het wapen.</summary>
-        void PoseProne(float speed, float pr)
-        {
-            float crawl = Mathf.Clamp01(speed / 0.7f), s = Mathf.Sin(_phase);
-            Leg(_thighL, _shinL, -1f, Mathf.Max(0f, s) * crawl, pr);
-            Leg(_thighR, _shinR, 1f, Mathf.Max(0f, -s) * crawl, pr);
-            Reach(_armR, _foreR, new Vector3(0f, -0.04f, -0.02f), new Vector3(0.8f, -0.5f, -0.3f), pr);
-            Reach(_armL, _foreL, new Vector3(-0.02f, 0f, 0.2f), new Vector3(-0.8f, -0.5f, -0.3f), pr);
-        }
-
-        /// <summary>Een been trekt zijwaarts op langs de grond (kruipen).</summary>
-        static void Leg(Transform thigh, Transform shin, float side, float pull, float pr)
-        {
-            // Lokaal: -Y wijst naar achteren, +Z naar de grond, X opzij
-            var t = Quaternion.Euler(-3f, 0, side * (8f + 48f * pull));
-            var k = Quaternion.Euler(6f, 0, -side * 70f * pull);
-            thigh.localRotation = Quaternion.Slerp(thigh.localRotation, t, pr);
-            shin.localRotation = Quaternion.Slerp(shin.localRotation, k, pr);
+            if (pr > 0f)
+            {
+                var pos = transform.TransformPoint(new Vector3(0.09f, 0.24f, 0.5f));
+                var rot = transform.rotation * Quaternion.Euler(pitch, 0, 0);
+                _weaponHolder.SetPositionAndRotation(Vector3.Lerp(_weaponHolder.position, pos, pr), Quaternion.Slerp(_weaponHolder.rotation, rot, pr * 4f));
+            }
+            // Nooit verder weg dan de linkerhand kan komen
+            var gripL = new Vector3(-0.02f, 0f, 0.2f);
+            var hand = _weaponHolder.TransformPoint(gripL) - _armL.position;
+            float most = 0.57f * _scale;
+            if (hand.magnitude > most) _weaponHolder.position -= hand.normalized * (hand.magnitude - most);
+            Reach(_armR, _foreR, new Vector3(0f, -0.04f, -0.02f), new Vector3(0.8f, -0.5f, -0.3f));
+            Reach(_armL, _foreL, gripL, new Vector3(-0.8f, -0.5f, -0.3f));
         }
 
         /// <summary>Hand naar een punt op het wapen brengen (twee botten, elleboog naar buiten).</summary>
-        void Reach(Transform upper, Transform fore, Vector3 onWeapon, Vector3 elbow, float weight)
+        void Reach(Transform upper, Transform fore, Vector3 onWeapon, Vector3 elbow)
         {
             const float a = 0.29f, b = 0.29f;     // bovenarm, onderarm tot de hand
             var from = transform.InverseTransformPoint(upper.position);
@@ -437,11 +440,8 @@ namespace FF
             var side = Vector3.ProjectOnPlane(elbow, dir).normalized;
             float along = (a * a - b * b + d * d) / (2f * d);
             var joint = dir * along + side * Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
-            Quaternion u0 = upper.localRotation, f0 = fore.localRotation;
             upper.rotation = transform.rotation * Quaternion.FromToRotation(Vector3.down, joint);
             fore.rotation = transform.rotation * Quaternion.FromToRotation(Vector3.down, dir * d - joint);
-            upper.localRotation = Quaternion.Slerp(u0, upper.localRotation, weight);
-            fore.localRotation = Quaternion.Slerp(f0, fore.localRotation, weight);
         }
     }
 
