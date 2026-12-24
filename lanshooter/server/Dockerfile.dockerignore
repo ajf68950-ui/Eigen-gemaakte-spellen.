@@ -1,0 +1,6 @@
+# Alleen wat de server nodig heeft gaat de image in.
+.godot/
+web/
+docker/
+**/*.blend
+**/*.blend1

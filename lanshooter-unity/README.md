@@ -58,14 +58,62 @@ Besturing
 |---|---|---|
 | Lopen / kijken | WASD / muis | linker- / rechterstick |
 | Schieten / richten | links / rechts | RT / LT (R2 / L2) |
-| Springen / hurken | spatie / Ctrl of C | A / B (kruis / rondje) |
+| Springen | spatie | A (kruis) |
+| Hurken | Ctrl of C vasthouden | B (rondje) tikken |
+| Liggen | Z | B (rondje) even vasthouden |
+| Om een muur kijken (leunen) | Q links, E rechts | LB / RB (L1 / R1) |
 | Sprinten | Shift | L3 |
 | Herladen | R | X (vierkant) |
 | 1e / 3e persoon | V | Y (driehoek) of d-pad omhoog |
 | Scorebord | Tab | View / Share |
-| Team en wapen | M | via Menu / Options |
+| Kaart (groot) | M | d-pad omlaag |
+| Team en wapen | B | via Menu / Options |
 | Menu | Esc | Menu / Options |
 | Spectator: volgende speler / vrije camera | klik / spatie | RB / A |
+
+Springen terwijl je hurkt of ligt betekent: opstaan. Liggend en gehurkt schiet je
+nauwkeuriger. Liggen en leunen werken alleen in Team Deathmatch; in Overdrive wisselen
+Q/E en LB/RB van wapen.
+
+De minimap staat standaard rechtsboven. In **Instellingen** kies je de hoek
+(of zet je hem uit), de grootte en of hij meedraait met je kijkrichting.
+Op de kaarten zie je jezelf en je teamgenoten, tegenstanders niet. De grote
+kaart heeft vakken (A1, B2, ...) zodat je kunt zeggen waar je bent.
+
+## Overdrive (ieder voor zich, met powerups)
+
+Tweede spelmodus naast Team Deathmatch. Kies hem bij *Spelen* onder **Modus**, of
+in het spel via Admin (F2) › *Wissel modus*. Tot 24 spelers, eerste met 30 frags wint;
+is het na 10 minuten gelijk, dan beslist de volgende frag.
+
+- Je begint met een pistool zonder munitielimiet. Wapens liggen in de map: Horzel SMG,
+  FF-7, Donderbus (hagel), Hamer (raketwerper) en Langboog. Herladen hoeft niet.
+- Wisselen: 1 t/m 6, muiswiel of Q/E. Controller: LB/RB of d-pad links/rechts.
+- Je loopt sneller. Houd springen vast om door te blijven springen en vaart te houden.
+  Een raket op de grond lanceert je omhoog (kost health).
+- Health en armor boven de 100 lopen langzaam terug naar 100.
+- Powerups duren 30 seconden en liggen op twee vaste plekken, elke keer een andere:
+
+| Powerup | Effect |
+|---|---|
+| Drieklapper | 3x schade |
+| Turbo | sneller lopen en schieten |
+| Schim | bijna onzichtbaar |
+| Bolwerk | veel minder schade |
+| Oplader | health loopt op tot 200 |
+
+Ga je dood, dan laat je je wapen en je powerups vallen. Powerups, megahart en zwaar
+pantser staan als gekleurde stip op de minimap zodra ze klaarliggen.
+
+**Oppakplekken**: het spel zoekt zelf bereikbare plekken, in elke map. Wil je ze zelf
+kiezen, zet dan MapMarkers met soort **Pickup** in de map-prefab en vul bij *Item* in wat
+er ligt (bijv. `Powerup`, `Mega`, `Rocket`). Zodra er één Pickup staat, gebruikt het spel
+alleen jouw plekken.
+
+Alle getallen (snelheid, schade, tijden) staan bovenin `Core/Modes.cs` en in de tabel
+`ArenaList` in `Core/Weapons.cs`.
+
+Snel testen zonder menu: `FrontlineForge.exe -autoplay dagbesteding -mode overdrive -bots 7`.
 
 ## Maps zelf bewerken
 
@@ -112,12 +160,13 @@ Instellingen via omgevingsvariabelen (of `-port`, `-map`, … op de commandorege
 |---|---|---|
 | `LANSHOOTER_PORT` | 8832 | UDP-poort |
 | `LANSHOOTER_MAP` | dagbesteding | `dagbesteding` of `arena` |
+| `LANSHOOTER_MODE` | team | `team` of `overdrive` |
 | `LANSHOOTER_BOTS` | 0 | bots om teams op te vullen |
 | `LANSHOOTER_NAME` | Frontline Forge server | servernaam |
 | `LANSHOOTER_TEAM1` / `_TEAM2` | Team 1 / Team 2 | teamnamen |
 | `LANSHOOTER_ADMIN_PASSWORD` | (leeg = uit) | admin-wachtwoord |
 | `LANSHOOTER_TIMELIMIT` | 600 | rondetijd in seconden |
-| `LANSHOOTER_SCORELIMIT` | 50 | kills om te winnen |
+| `LANSHOOTER_SCORELIMIT` | 50 (Overdrive 30) | kills om te winnen |
 
 ## Gokken (later aan te passen)
 
