@@ -1061,19 +1061,20 @@ void AFFCharacter::AnimateBody(float Dt)
 	Upper->SetRelativeRotation(FRotator(14.f * Lying, 0.f, 24.f * L));
 	Torso->SetRelativeRotation(FRotator((AimPitch * 0.25f + 8.f * Crouched * (1.f - Still)) * (1.f - Lying), 0.f, 0.f));
 	Head->SetRelativeRotation(FRotator(AimPitch * 0.6f + 76.f * Lying, 0.f, -8.f * L));
-	TPWeaponRoot->SetRelativeLocationAndRotation(FVector(20.f, 12.f, 37.f), FRotator(AimPitch, 0.f, 0.f));
+	TPWeaponRoot->SetRelativeLocationAndRotation(FVector(24.f, 8.f, 37.f), FRotator(AimPitch, 0.f, 0.f));
 	if (bSprinting && Move > 0.5f && Lying <= 0.f) TPWeaponRoot->SetRelativeRotation(FRotator(-30.f, -30.f, 0.f));   // loop omlaag, voor de borst
 
 	const FQuat Yaw = GetActorQuat();
 	if (Lying > 0.f)
 	{
 		// Liggend: wapen voor je op de grond
-		const FVector Gun = GetFeet() + Yaw.RotateVector(FVector(52.f, 9.f, 26.f));
+		const FVector Gun = GetFeet() + Yaw.RotateVector(FVector(42.f, 9.f, 26.f));
 		const FQuat GunRot = Yaw * FRotator(AimPitch, 0.f, 0.f).Quaternion();
 		TPWeaponRoot->SetWorldLocationAndRotation(FMath::Lerp(TPWeaponRoot->GetComponentLocation(), Gun, Lying), FQuat::Slerp(TPWeaponRoot->GetComponentQuat(), GunRot, FMath::Min(1.f, Lying * 4.f)));
 	}
 
-	// Handen aan het wapen: bovenarm en onderarm, elleboog naar buiten en omlaag
+	// Handen aan het wapen: bovenarm en onderarm, elleboog naar buiten en omlaag.
+	// Links ook iets naar voren, anders zakt die arm in de borst.
 	constexpr float UpperLen = 29.f, ForeLen = 29.f;
 	const FVector GripR(0.f, 0.f, -5.f), GripL(16.f, -2.f, -2.f);
 	const auto OnGun = [&](const FVector& Grip) { return TPWeaponRoot->GetComponentLocation() + TPWeaponRoot->GetComponentQuat().RotateVector(Grip); };
@@ -1081,17 +1082,17 @@ void AFFCharacter::AnimateBody(float Dt)
 	const FVector Far = OnGun(GripL) - ArmL->GetComponentLocation();
 	const float TooFar = Far.Size() - (UpperLen + ForeLen - 1.f);
 	if (TooFar > 0.f) TPWeaponRoot->SetWorldLocation(TPWeaponRoot->GetComponentLocation() - Far.GetSafeNormal() * TooFar);
-	const auto Reach = [&](USceneComponent* A, USceneComponent* Elbow, const FVector& Grip, float Side)
+	const auto Reach = [&](USceneComponent* A, USceneComponent* Elbow, const FVector& Grip, const FVector& Hint)
 	{
 		const FVector To = OnGun(Grip) - A->GetComponentLocation();
 		const FVector Dir = To.GetSafeNormal();
 		const float Dist = FMath::Clamp(float(To.Size()), 5.f, UpperLen + ForeLen - 0.5f);
 		const float Along = (UpperLen * UpperLen - ForeLen * ForeLen + Dist * Dist) / (2.f * Dist);
-		const FVector Out = FVector::VectorPlaneProject(Yaw.RotateVector(FVector(-0.3f, 0.8f * Side, -0.5f)), Dir).GetSafeNormal();
+		const FVector Out = FVector::VectorPlaneProject(Yaw.RotateVector(Hint), Dir).GetSafeNormal();
 		const FVector Joint = Dir * Along + Out * FMath::Sqrt(FMath::Max(0.f, UpperLen * UpperLen - Along * Along));
 		A->SetWorldRotation(FRotationMatrix::MakeFromZX(-Joint, Yaw.GetForwardVector()).ToQuat());
 		Elbow->SetWorldRotation(FRotationMatrix::MakeFromZX(Joint - Dir * Dist, Yaw.GetForwardVector()).ToQuat());
 	};
-	Reach(ArmR, ElbowR, GripR, 1.f);
-	Reach(ArmL, ElbowL, GripL, -1.f);
+	Reach(ArmR, ElbowR, GripR, FVector(-0.3f, 0.8f, -0.4f));
+	Reach(ArmL, ElbowL, GripL, FVector(0.4f, -1.f, -0.4f));
 }

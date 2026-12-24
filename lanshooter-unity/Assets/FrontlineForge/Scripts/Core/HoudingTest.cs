@@ -73,13 +73,18 @@ namespace FF
             // --- liggend rondjes draaien: benen mogen nergens door een muur
             p.TestLean = 0; p.TestStance = 2;
             float least = float.MaxValue;
-            for (float a = 0; a < 360f; a += 90f * Time.deltaTime)
+            yield return new WaitForSeconds(1.5f);
+            foreach (float turn in new[] { 90f, -90f })
             {
-                p.Yaw += 90f * Time.deltaTime;
-                yield return null;
-                least = Mathf.Min(least, p.RoomBehind(p.Yaw));
+                p.TestTurn = turn;      // zoals met de muis, dus met de rem op draaien
+                for (float t = 0; t < 4f; t += Time.deltaTime)
+                {
+                    yield return null;
+                    least = Mathf.Min(least, p.RoomBehind(p.Yaw));
+                }
             }
-            Debug.Log($"[Houding] Liggend rondgedraaid, minste ruimte achter: {least:0.00} m (nodig {BodyPose.ProneBehind:0.00}).");
+            p.TestTurn = 0f;
+            Debug.Log($"[Houding] {(least < BodyPose.ProneBehind - 0.16f ? "FOUT: " : "")}Liggend rondgedraaid, minste ruimte achter: {least:0.00} m (nodig {BodyPose.ProneBehind:0.00}, 0.15 speling).");
             p.TestStance = 0;
             yield return new WaitForSeconds(1.2f);
             Debug.Log($"[Houding] Weer opgestaan: houding {p.Stance}.");
