@@ -96,10 +96,16 @@ void AFFHUD::DrawCrosshair(AFFCharacter* C)
 		const FFWeaponDef& D = FFWeapons::Get(C->WeaponId);
 		const float Gap = (6.f + D.SpreadHip * 5.f + C->GetVelocity().Size2D() * 0.02f) * S;
 		const float Len = 9.f * S;
-		DrawLine(CX - Gap - Len, CY, CX - Gap, CY, Col, 2.f);
-		DrawLine(CX + Gap, CY, CX + Gap + Len, CY, Col, 2.f);
-		DrawLine(CX, CY - Gap - Len, CX, CY - Gap, Col, 2.f);
-		DrawLine(CX, CY + Gap, CX, CY + Gap + Len, Col, 2.f);
+		// Eerst een donkere rand, anders zie je hem niet op een witte muur
+		for (const bool bEdge : { true, false })
+		{
+			const FLinearColor K = bEdge ? FLinearColor(0, 0, 0, 0.6f) : Col;
+			const float E = bEdge ? 1.f : 0.f, T = 2.f + 2.f * E;
+			DrawLine(CX - Gap - Len - E, CY, CX - Gap + E, CY, K, T);
+			DrawLine(CX + Gap - E, CY, CX + Gap + Len + E, CY, K, T);
+			DrawLine(CX, CY - Gap - Len - E, CX, CY - Gap + E, K, T);
+			DrawLine(CX, CY + Gap - E, CX, CY + Gap + Len + E, K, T);
+		}
 	}
 	const float H = C->GetHitMarkerAlpha();
 	if (H > 0.f)

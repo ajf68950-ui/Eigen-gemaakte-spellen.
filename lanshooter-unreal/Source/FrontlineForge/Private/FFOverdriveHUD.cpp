@@ -6,6 +6,8 @@
 #include "FFPlayerController.h"
 #include "FFPlayerState.h"
 #include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
 
 // HUD van Overdrive: leven, pantser, wapenbalk, lopende powerups, meldingen en scorebord.
 
@@ -55,6 +57,7 @@ void AFFHUD::DrawOverdrive(AFFPlayerController* PC, AFFOverdriveState* GS)
 		if (Now - E.Key > 6.0) continue;
 		const FFFKillEvent& K = E.Value;
 		const float X = W - 520 * S;
+		DrawRect(FLinearColor(0, 0, 0, 0.5f), X - 12 * S, Y - 1 * S, 512 * S, 23 * S);   // leesbaar op lichte muren
 		if (K.Killer.IsEmpty()) Txt(K.Victim + TEXT(" schakelde zichzelf uit"), X, Y, NameColor(K.Victim), 0.85f);
 		else
 		{
@@ -68,7 +71,12 @@ void AFFHUD::DrawOverdrive(AFFPlayerController* PC, AFFOverdriveState* GS)
 	// Meldingen
 	const auto Note = [&](const AFFPlayerController::FNote& N, float At, float Scale)
 	{
-		if (Now < N.Until) Txt(N.Text, CX, At, N.Color.CopyWithNewOpacity(FMath::Min(1.f, float(N.Until - Now) * 2.5f)), Scale, true);
+		if (Now >= N.Until || N.Text.IsEmpty()) return;
+		const float Fade = FMath::Min(1.f, float(N.Until - Now) * 2.5f);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(N.Text, TW, TH, GEngine->GetMediumFont(), Scale * S);
+		DrawRect(FLinearColor(0, 0, 0, 0.5f * Fade), CX - TW * 0.5f - 14 * S, At - 3 * S, TW + 28 * S, TH + 6 * S);
+		Txt(N.Text, CX, At, N.Color.CopyWithNewOpacity(Fade), Scale, true);
 	};
 	Note(PC->BigNote, H * 0.18f, PC->BigNote.bBig ? 2.f : 1.3f);
 	Note(PC->SmallNote, H * 0.25f, 1.1f);

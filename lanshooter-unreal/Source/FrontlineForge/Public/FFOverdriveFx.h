@@ -66,4 +66,6 @@ private:
 	double NextShot = 0.0;
 	int32 TestFrames = 0;
 	int32 ShotIndex = 0;
+	int32 BoomShots = 0;
+	double BoomShotAt = 0.0;
 };

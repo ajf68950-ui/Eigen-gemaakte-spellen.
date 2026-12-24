@@ -1,5 +1,8 @@
 #include "FFOverdriveFx.h"
+#include "FFArena.h"
+#include "FFCharacter.h"
 #include "FFGameInstance.h"
+#include "FFMovement.h"
 #include "FFOverdriveState.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
@@ -7,6 +10,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
@@ -181,6 +185,18 @@ void AFFOverdriveFx::Boom(const FVector& At)
 	BoomLight->SetWorldLocation(At + FVector(0, 0, 20));
 	BoomLight->SetIntensity(40000.f);
 	Sound("boom", At);
+#if !UE_BUILD_SHIPPING
+	// Test: ook een beeld van ontploffingen die in beeld zijn
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	FVector Eye; FRotator View;
+	if (PC && BoomShots < 6 && BoomShotAt <= 0.0)
+	{
+		PC->GetPlayerViewPoint(Eye, View);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(FFBoomShot), false, PC->GetPawn());
+		const FVector To = At + FVector(0, 0, 20) - Eye;
+		if (To.Size() < 3000.0 && (To.GetSafeNormal() | View.Vector()) > 0.8 && !GetWorld()->LineTraceTestByChannel(Eye, Eye + To * 0.95, ECC_Pawn, Q)) BoomShotAt = GetWorld()->GetRealTimeSeconds() + 0.08;
+	}
+#endif
 }
 
 void AFFOverdriveFx::Tick(float Dt)
@@ -221,6 +237,23 @@ void AFFOverdriveFx::RunTest(float Dt)
 {
 	const double Now = GetWorld()->GetRealTimeSeconds();
 	TestFrames++;
+	// Als client stuurt er geen bot: zelf rennen, draaien, springen en schieten (test van de netwerkbeweging)
+	APlayerController* PC = GetNetMode() == NM_Client ? GetWorld()->GetFirstPlayerController() : nullptr;
+	AFFCharacter* C = PC ? Cast<AFFCharacter>(PC->GetPawn()) : nullptr;
+	if (C && !C->bDead)
+	{
+		const double T = FMath::Fmod(Now - TestStart, 6.0);
+		PC->SetControlRotation(FRotator(0.0, PC->GetControlRotation().Yaw + 50.0 * Dt, 0.0));
+		C->AddMovementInput(FRotator(0.0, PC->GetControlRotation().Yaw, 0.0).Vector());
+		if (UFFMovement* M = Cast<UFFMovement>(C->GetCharacterMovement())) M->bHoldJump = T > 3.0 && T < 4.5;
+		if (T < 2.0) C->Arena->TryFire();
+	}
+	if (BoomShotAt > 0.0 && Now >= BoomShotAt)
+	{
+		BoomShotAt = 0.0;
+		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/overdrive-knal-%02d.png"), ++BoomShots), true, false);
+		return;
+	}
 	if (Now < NextShot) return;
 	UE_LOG(LogTemp, Display, TEXT("[Test] %.0f s, %.0f fps gemiddeld"), Now - TestStart, TestFrames / 8.0);
 	TestFrames = 0;

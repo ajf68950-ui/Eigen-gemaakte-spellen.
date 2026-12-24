@@ -25,5 +25,5 @@ public:
 
 private:
 	bool bBuilt = false;
-	float Trail = 0.f;
+	float Trail = 0.1f;        // eerste rook pas een paar meter verder, niet voor je gezicht
 };
