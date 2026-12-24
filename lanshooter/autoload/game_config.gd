@@ -23,6 +23,8 @@ const MAPS := {
 	},
 	"arena": {
 		"name": "Testarena",
+		"solo": "res://maps/arena/arena.tscn",
+		"world": "res://maps/arena/arena_world.tscn",
 	},
 }
 ## GOK: nieuwe map is meteen de standaard op de server. Oude arena: "-- --map=arena".

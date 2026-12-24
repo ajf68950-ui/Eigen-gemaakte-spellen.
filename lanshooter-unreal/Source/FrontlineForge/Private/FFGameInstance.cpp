@@ -4,11 +4,47 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Misc/SecureHash.h"
 #include "Misc/Guid.h"
+#include "Misc/PackageName.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 
 static const TCHAR* SlotName = TEXT("FFProfile");
-static const FName MapPath("/Game/Maps/Dagbesteding");
+
+struct FFMapEntry { const TCHAR* Path; const TCHAR* Name; };
+/** Levels die je kunt kiezen. Een level dat (nog) niet bestaat, wordt overgeslagen. */
+static const FFMapEntry MapList[] = {
+	{ TEXT("/Game/Maps/Dagbesteding_Licht"), TEXT("Dagbesteding") },
+	{ TEXT("/Game/Maps/Testarena"), TEXT("Testarena") },
+	{ TEXT("/Game/Maps/Dagbesteding"), TEXT("Dagbesteding (eerste versie)") },
+};
+
+static TArray<int32> ExistingMaps()
+{
+	TArray<int32> Out;
+	for (int32 i = 0; i < UE_ARRAY_COUNT(MapList); ++i)
+	{
+		if (FPackageName::DoesPackageExist(MapList[i].Path)) Out.Add(i);
+	}
+	if (Out.Num() == 0) Out.Add(UE_ARRAY_COUNT(MapList) - 1);
+	return Out;
+}
+
+int32 UFFGameInstance::CurrentMapIndex() const
+{
+	const TArray<int32> Have = ExistingMaps();
+	return Save && Have.Contains(Save->MapChoice) ? Save->MapChoice : Have[0];
+}
+
+FName UFFGameInstance::CurrentMap() const { return FName(MapList[CurrentMapIndex()].Path); }
+FText UFFGameInstance::CurrentMapName() const { return FText::FromString(MapList[CurrentMapIndex()].Name); }
+
+void UFFGameInstance::StepMap(int32 Dir)
+{
+	const TArray<int32> Have = ExistingMaps();
+	const int32 At = Have.IndexOfByKey(CurrentMapIndex());
+	Save->MapChoice = Have[(At + Dir + Have.Num()) % Have.Num()];
+	SaveProfile();
+}
 
 void UFFGameInstance::Init()
 {
@@ -59,13 +95,13 @@ void UFFGameInstance::PlaySolo()
 {
 	bShowMainMenu = false;
 	// Een listen server: je speelt zelf en vrienden kunnen op je IP:8832 meedoen.
-	UGameplayStatics::OpenLevel(this, MapPath, true, TEXT("listen"));
+	UGameplayStatics::OpenLevel(this, CurrentMap(), true, TEXT("listen"));
 }
 
 void UFFGameInstance::PlayOverdrive(int32 Bots)
 {
 	bShowMainMenu = false;
-	UGameplayStatics::OpenLevel(this, MapPath, true, FString::Printf(TEXT("listen?game=%s?Bots=%d"), *AFFOverdriveMode::StaticClass()->GetPathName(), Bots));
+	UGameplayStatics::OpenLevel(this, CurrentMap(), true, FString::Printf(TEXT("listen?game=%s?Bots=%d"), *AFFOverdriveMode::StaticClass()->GetPathName(), Bots));
 }
 
 TSubclassOf<AGameModeBase> UFFGameInstance::OverrideGameModeClass(TSubclassOf<AGameModeBase> GameModeClass, const FString& MapName, const FString& Options, const FString& Portal) const
@@ -83,7 +119,7 @@ void UFFGameInstance::HostGame()
 	bShowMainMenu = false;
 	const FString Opt = FString::Printf(TEXT("listen?Team1=%s?Team2=%s"),
 		*Save->HostTeam1.Replace(TEXT(" "), TEXT("_")), *Save->HostTeam2.Replace(TEXT(" "), TEXT("_")));
-	UGameplayStatics::OpenLevel(this, MapPath, true, Opt);
+	UGameplayStatics::OpenLevel(this, CurrentMap(), true, Opt);
 }
 
 void UFFGameInstance::JoinServer(const FString& Address)
@@ -103,7 +139,7 @@ void UFFGameInstance::JoinServer(const FString& Address)
 void UFFGameInstance::ReturnToMainMenu()
 {
 	bShowMainMenu = true;
-	UGameplayStatics::OpenLevel(this, MapPath, true);
+	UGameplayStatics::OpenLevel(this, CurrentMap(), true);
 }
 
 FString UFFGameInstance::HashPassword(const FString& Salt, const FString& Password)

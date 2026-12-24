@@ -189,6 +189,9 @@ TSharedRef<SWidget> SFFMainMenu::BuildHome()
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Title(LOCTEXT("title", "FRONTLINE FORGE"), 52) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 24)[ Label(LOCTEXT("sub", "LAN-shooter  |  Unreal-versie  |  tot 12 tegen 12"), 16, FLinearColor(0.6f, 0.6f, 0.58f)) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)[ OptionRow(LOCTEXT("map", "Map"),
+			[O]() { UFFGameInstance* G = GI(O); return G ? G->CurrentMapName() : FText(); },
+			[O](int32 D) { if (UFFGameInstance* G = GI(O)) G->StepMap(D); }) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("play", "Spelen"), FSimpleDelegate::CreateLambda([O]() { if (UFFGameInstance* G = GI(O)) G->PlaySolo(); })) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("overdrive", "Overdrive tegen bots"), FSimpleDelegate::CreateLambda([O]() { if (UFFGameInstance* G = GI(O)) G->PlayOverdrive(7); })) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("mp", "Multiplayer"), FSimpleDelegate::CreateLambda([this]() { Page(1); })) ]

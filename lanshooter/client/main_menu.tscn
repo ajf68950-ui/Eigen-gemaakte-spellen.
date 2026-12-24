@@ -12,69 +12,72 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Menu" type="MarginContainer" parent="."]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
+anchors_preset = 9
 anchor_bottom = 1.0
-grow_horizontal = 2
+offset_right = 460.0
 grow_vertical = 2
-color = Color(0.09, 0.1, 0.11, 1)
+theme_override_constants/margin_left = 64
+theme_override_constants/margin_top = 48
+theme_override_constants/margin_bottom = 48
 
-[node name="Center" type="CenterContainer" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="VBox" type="VBoxContainer" parent="Center"]
-custom_minimum_size = Vector2(360, 0)
+[node name="VBox" type="VBoxContainer" parent="Menu"]
 layout_mode = 2
-theme_override_constants/separation = 12
+alignment = 1
+theme_override_constants/separation = 10
 
-[node name="Title" type="Label" parent="Center/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.91, 0.64, 0.24, 1)
-theme_override_font_sizes/font_size = 56
-text = "FRONTLINE FORGE"
-horizontal_alignment = 1
-
-[node name="Subtitle" type="Label" parent="Center/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.72, 0.75, 1)
-text = "LAN-shooter · tot 12 tegen 12"
-horizontal_alignment = 1
-
-[node name="Spacer" type="Control" parent="Center/VBox"]
-custom_minimum_size = Vector2(0, 24)
-layout_mode = 2
-
-[node name="TestmapButton" type="Button" parent="Center/VBox"]
+[node name="Buttons" type="VBoxContainer" parent="Menu/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
-text = "Testmap spelen"
+theme_override_constants/separation = 10
 
-[node name="JoinButton" type="Button" parent="Center/VBox"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-disabled = true
-tooltip_text = "Komt zodra de server klaar is."
-text = "Server joinen (binnenkort)"
-
-[node name="SettingsButton" type="Button" parent="Center/VBox"]
+[node name="PlayButton" type="Button" parent="Menu/VBox/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+tooltip_text = "Alleen rondlopen op een map, zonder server."
+text = "Spelen"
+alignment = 0
+
+[node name="MultiplayerButton" type="Button" parent="Menu/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+tooltip_text = "Verbind met een server via IP-adres (poort 8832)."
+text = "Multiplayer"
+alignment = 0
+
+[node name="AdminButton" type="Button" parent="Menu/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+tooltip_text = "Beheer, met wachtwoord."
+text = "Admin"
+alignment = 0
+
+[node name="CharacterButton" type="Button" parent="Menu/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+tooltip_text = "Maak je eigen soldaat."
+text = "Karakter"
+alignment = 0
+
+[node name="SettingsButton" type="Button" parent="Menu/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 text = "Instellingen"
+alignment = 0
 
-[node name="QuitButton" type="Button" parent="Center/VBox"]
+[node name="QuitButton" type="Button" parent="Menu/VBox/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 text = "Afsluiten"
+alignment = 0
 
 [node name="Version" type="Label" parent="."]
 layout_mode = 1

@@ -37,6 +37,7 @@ var _phase := 0.0
 var hip_width := 0.098   # voor player/character_pose.gd
 var _amount := 0.0
 var _air := 0.0
+var _shadow: MeshInstance3D
 
 var _surfaces := {}   # pivot -> {materiaalnaam: SurfaceTool}
 var _mat_defs := {}
@@ -48,6 +49,32 @@ static var _tex_cache := {}
 func _ready() -> void:
 	if data.is_empty():
 		apply(CharacterData.defaults())
+	_add_ground_shadow()
+
+
+## Zachte vlek onder de voeten. Maps met gebakken licht vangen geen echte schaduw van spelers.
+func _add_ground_shadow() -> void:
+	var g := GradientTexture2D.new()
+	g.width = 64
+	g.height = 64
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5, 0.5)
+	g.fill_to = Vector2(0.5, 0.0)
+	g.gradient = Gradient.new()
+	g.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.55), Color(0, 0, 0, 0)])
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = g
+	_shadow = MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.size = Vector2(1.1, 1.1)
+	q.material = m
+	_shadow.mesh = q
+	_shadow.position.y = 0.025
+	_shadow.layers = model_layers
+	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shadow)
 
 
 func apply(new_data: Dictionary) -> void:
@@ -60,6 +87,8 @@ func apply(new_data: Dictionary) -> void:
 
 ## Loopanimatie: heupen, knieën, schouders en ellebogen bewegen mee.
 func animate(speed: float, on_floor: bool, delta: float) -> void:
+	if _shadow:
+		_shadow.visible = on_floor
 	if _rig == null:
 		return
 	var k := 1.0 - exp(-12.0 * delta)
