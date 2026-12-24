@@ -1058,12 +1058,12 @@ void AFFCharacter::AnimateBody(float Dt)
 	Upper->SetRelativeRotation(FRotator(14.f * Lying, 0.f, 24.f * L));
 	Torso->SetRelativeRotation(FRotator((AimPitch * 0.25f + 8.f * Crouched * (1.f - Still)) * (1.f - Lying), 0.f, 0.f));
 	Head->SetRelativeRotation(FRotator(AimPitch * 0.6f + 76.f * Lying, 0.f, -8.f * L));
-	ArmR->SetRelativeRotation(FRotator(72.f + AimPitch, 0.f, -10.f));
-	ArmL->SetRelativeRotation(FRotator(80.f + AimPitch, 0.f, 25.f));
+	ArmR->SetRelativeRotation(FRotator(72.f + AimPitch, 0.f, 10.f));   // naar binnen, naar het wapen
+	ArmL->SetRelativeRotation(FRotator(80.f + AimPitch, 0.f, -25.f));
 	TPWeaponRoot->SetRelativeLocationAndRotation(FVector(20.f, 12.f, 37.f), FRotator(AimPitch, 0.f, 0.f));
 	if (bSprinting && Move > 0.5f && Lying <= 0.f)
 	{
-		ArmR->SetRelativeRotation(FRotator(40.f + Swing * 0.5f, 0.f, -10.f));
+		ArmR->SetRelativeRotation(FRotator(40.f + Swing * 0.5f, 0.f, 10.f));
 		TPWeaponRoot->SetRelativeRotation(FRotator(-30.f, 30.f, 0.f));
 	}
 	if (Lying <= 0.f) return;
