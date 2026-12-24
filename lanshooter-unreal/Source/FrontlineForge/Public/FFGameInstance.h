@@ -70,6 +70,7 @@ public:
 	bool CheckAdminPassword(const FString& Password) const;
 
 private:
+	int32 CurrentMapIndex() const;
 	UPROPERTY() TObjectPtr<UFFSaveGame> Save;
 	static FString HashPassword(const FString& Salt, const FString& Password);
 };
