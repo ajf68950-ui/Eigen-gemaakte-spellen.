@@ -33,8 +33,8 @@ public:
 	UPROPERTY(Config) int32 ScoreLimit = 50;           // GOK
 	UPROPERTY(Config) float RoundMinutes = 15.f;       // GOK
 
-	void RequestTeam(AFFPlayerController* PC, uint8 Team);
-	void RequestLoadout(AFFPlayerController* PC, FName Weapon);
+	virtual void RequestTeam(AFFPlayerController* PC, uint8 Team);
+	virtual void RequestLoadout(AFFPlayerController* PC, FName Weapon);
 	bool SetTeamName(uint8 Team, const FString& Name, bool bAdmin);
 	void OnPlayerKilled(AController* Victim, AController* Killer, FName Weapon, bool bHeadshot);
 	/** Admin-opdracht; geeft een antwoord voor in de chat/console terug. */
@@ -43,11 +43,11 @@ public:
 	int32 CountTeam(uint8 Team, const AController* Except = nullptr) const;
 
 protected:
-	void SpawnPlayer(AController* C);
+	virtual void SpawnPlayer(AController* C);
 	void RespawnLater(AController* C);
-	void StartRound();
+	virtual void StartRound();
 	void EndRound(uint8 Winner);
-	void CheckRoundTimer();
+	virtual void CheckRoundTimer();
 	FTransform PickSpawn(uint8 Team);
 
 	FString AdminPassword;

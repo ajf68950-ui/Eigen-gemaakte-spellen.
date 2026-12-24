@@ -12,6 +12,7 @@ class UStaticMeshComponent;
 class UStaticMesh;
 class UMaterialInterface;
 class UPointLightComponent;
+class UFFArena;
 
 /**
  * De soldaat. Server-authoritative: de server beslist over schade, munitie
@@ -34,6 +35,17 @@ public:
 	virtual void OnRep_Controller() override;
 	/** Ogen (en dus de start van elk schot) volgen de houding. */
 	virtual FVector GetPawnViewLocation() const override;
+
+	/** Extra's voor Overdrive (pantser, wapens, powerups). In de teammodus doet dit niets. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UFFArena> Arena;
+	/** Speler achter dit scherm (een bot op de host telt niet mee). */
+	bool IsLocalHuman() const;
+	/** Gloed van powerups tonen; Schim maakt bijna onzichtbaar. */
+	void DressPowers(uint8 Flags);
+	/** Mondingsvuur aan; geeft de plek van de monding. */
+	FVector FlashMuzzle();
+	/** Terugslag van de camera, in graden. */
+	void Kick(float Degrees);
 
 	void SetFirstPerson(bool bOn) { bFirstPerson = bOn; UpdateViewMode(); }
 
@@ -77,6 +89,8 @@ public:
 	bool bInputBlocked = false;
 
 protected:
+	friend class AFFOverdriveMode;
+
 	// ---- Input ----
 	void MoveForward(float V);
 	void MoveRight(float V);
@@ -100,6 +114,7 @@ protected:
 	void ReloadPressed();
 	void ToggleView();
 	void JumpPressed();
+	void JumpReleased() { bJumpHeld = false; }
 
 	void TryFireOnce();
 
@@ -161,6 +176,9 @@ protected:
 	bool bFirstPerson = true;
 	bool bAiming = false;
 	bool bFireHeld = false;
+	bool bJumpHeld = false;
+	uint8 WornPowers = 0;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Auras;
 	double LastShotTime = -100.0;
 	double ServerLastShotTime = -100.0;
 	float WalkPhase = 0.f;

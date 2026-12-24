@@ -39,6 +39,11 @@ public:
 
 	void ClientMessageNL(const FString& Text);
 
+	/** Melding van Overdrive. Kind = pick, frag, medal, lead, behind, power_up of power_taken. */
+	UFUNCTION(Client, Reliable) void ClientOverdrive(const FString& Text, FName Kind, FName Item);
+	struct FNote { FString Text; double Until = 0.0; FLinearColor Color = FLinearColor::White; bool bBig = false; };
+	FNote BigNote, SmallNote, PickNote;
+
 	// ---- schermen ----
 	void ShowScreen(EFFScreen Screen);
 	EFFScreen GetScreen() const { return Screen; }

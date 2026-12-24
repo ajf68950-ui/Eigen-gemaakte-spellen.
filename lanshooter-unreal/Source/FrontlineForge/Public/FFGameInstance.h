@@ -42,6 +42,8 @@ class FRONTLINEFORGE_API UFFGameInstance : public UGameInstance
 
 public:
 	virtual void Init() override;
+	/** LANSHOOTER_MODE=overdrive start een server in die modus (?game= in de URL gaat voor). */
+	virtual TSubclassOf<AGameModeBase> OverrideGameModeClass(TSubclassOf<AGameModeBase> GameModeClass, const FString& MapName, const FString& Options, const FString& Portal) const override;
 
 	UFFSaveGame* Profile() const { return Save; }
 	void SaveProfile();
@@ -52,6 +54,7 @@ public:
 	/** Hoofdmenu tonen bij het laden van de volgende map? */
 	bool bShowMainMenu = true;
 	void PlaySolo();                          // eigen spel (listen server, anderen kunnen meedoen)
+	void PlayOverdrive(int32 Bots);           // Overdrive met bots; anderen kunnen meedoen via je IP
 	void HostGame();                          // zelfde als solo, met teamnamen uit het admin-scherm
 	void JoinServer(const FString& Address);
 	void ReturnToMainMenu();

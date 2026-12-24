@@ -17,6 +17,12 @@ public:
 	/** Wil liggen. Werkt alleen samen met bWantsToCrouch. */
 	bool bWantsToProne = false;
 
+	/** Overdrive: springknop ingedrukt, dus bij elke landing meteen weer omhoog. */
+	bool bHoldJump = false;
+
+	virtual void CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration) override;
+	virtual bool ShouldLimitAirControl(float DeltaTime, const FVector& FallAcceleration) const override;
+	virtual float GetGravityZ() const override;
 	virtual float GetMaxSpeed() const override;
 	virtual void UpdateCharacterStateBeforeMovement(float DeltaSeconds) override;
 	virtual void UpdateFromCompressedFlags(uint8 Flags) override;
@@ -26,6 +32,7 @@ public:
 	void ApplyProxyProne(bool bProne);
 
 private:
+	bool InOverdrive() const;
 	void EnterProne();
 	void LeaveProne();
 };
