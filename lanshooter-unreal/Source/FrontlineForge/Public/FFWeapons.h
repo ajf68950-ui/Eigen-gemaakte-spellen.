@@ -36,6 +36,9 @@ namespace FFWeapons
 	constexpr float HeadHeight = 142.f;   // cm vanaf de voeten: daarboven = hoofd
 	constexpr int32 MaxHealth = 100;
 
+	/** Aan tijdens Overdrive: Get, IsValid en DamageAt gebruiken dan de wapens uit FFOverdrive. */
+	extern bool bOverdrive;
+
 	const TArray<FFWeaponDef>& All();
 	const FFWeaponDef& Get(FName Id);
 	bool IsValid(FName Id);

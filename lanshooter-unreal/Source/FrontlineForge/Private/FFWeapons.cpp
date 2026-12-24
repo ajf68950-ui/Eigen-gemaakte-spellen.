@@ -1,4 +1,5 @@
 #include "FFWeapons.h"
+#include "FFOverdrive.h"
 
 #define LOCTEXT_NAMESPACE "FFWeapons"
 
@@ -40,6 +41,10 @@ static TArray<FFWeaponDef> BuildList()
 	return L;
 }
 
+bool FFWeapons::bOverdrive = false;
+
+static const TArray<FFWeaponDef>& Active() { return FFWeapons::bOverdrive ? FFOD::Weapons() : FFWeapons::All(); }
+
 const TArray<FFWeaponDef>& FFWeapons::All()
 {
 	static const TArray<FFWeaponDef> List = BuildList();
@@ -48,16 +53,16 @@ const TArray<FFWeaponDef>& FFWeapons::All()
 
 const FFWeaponDef& FFWeapons::Get(FName Id)
 {
-	for (const FFWeaponDef& D : All())
+	for (const FFWeaponDef& D : Active())
 	{
 		if (D.Id == Id) return D;
 	}
-	return All()[0];
+	return Active()[0];
 }
 
 bool FFWeapons::IsValid(FName Id)
 {
-	for (const FFWeaponDef& D : All())
+	for (const FFWeaponDef& D : Active())
 	{
 		if (D.Id == Id) return true;
 	}

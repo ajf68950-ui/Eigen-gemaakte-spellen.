@@ -1,6 +1,7 @@
 #include "FFHUD.h"
 #include "FFCharacter.h"
 #include "FFGameState.h"
+#include "FFOverdriveState.h"
 #include "FFPlayerState.h"
 #include "FFPlayerController.h"
 #include "FFWeapons.h"
@@ -33,6 +34,7 @@ void AFFHUD::DrawHUD()
 	AFFGameState* GS = GetWorld()->GetGameState<AFFGameState>();
 	if (!PC || !GS) return;
 	if (PC->GetScreen() == EFFScreen::MainMenu) return;
+	if (AFFOverdriveState* Arena = Cast<AFFOverdriveState>(GS)) { DrawOverdrive(PC, Arena); return; }
 
 	AFFCharacter* C = Cast<AFFCharacter>(PC->GetPawn());
 	if (C && !C->bDead)

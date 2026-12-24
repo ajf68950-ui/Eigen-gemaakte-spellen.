@@ -46,6 +46,18 @@ PlayStation-controllers: onder Windows het makkelijkst via Steam Input of DS4Win
 (werkt dan als Xbox-controller). GOK: als omhoog/omlaag kijken met de stick omgekeerd is,
 zet dan "Y-as omkeren" aan in Instellingen.
 
+## Overdrive
+Snelle modus, ieder voor zich: wapens, leven, pantser en powerups liggen in de map. De teammodus blijft gewoon bestaan.
+- Hoofdmenu: **Overdrive tegen bots** (vrienden kunnen meedoen op jouw IP), of `Scripts\Test-Overdrive-in-editor.bat`.
+- Wapens: 1 t/m 6, muiswiel, Q/E, LB/RB of X. Springen vasthouden = vaart houden. Geen sprinten, hurken, liggen, leunen of herladen.
+- 30 frags of 10 minuten. Bij gelijke stand wint de volgende frag. Esc / Start: menu met uitleg, en meedoen of toekijken.
+- Powerups (30 s): Drieklapper (3x schade), Turbo, Schim (bijna onzichtbaar), Bolwerk (minder schade), Oplader (leven loopt op tot 200).
+- Eigen oppakplekken: zet in het level een Target Point met twee Actor Tags: `Pickup` en een soort (`rocket`, `shotgun`, `sniper`,
+  `rifle`, `smg`, `ammo`, `health`, `health_big`, `mega`, `shard`, `armor`, `armor_heavy` of `powerup`). Zonder zulke punten verdeelt de server alles zelf.
+- Server: achter de mapnaam `?game=/Script/FrontlineForge.FFOverdriveMode?Bots=7?Frags=30?Minutes=10`, of `LANSHOOTER_MODE=overdrive`
+  met `LANSHOOTER_BOTS`, `LANSHOOTER_FRAG_LIMIT` en `LANSHOOTER_ROUND_MINUTES`.
+- Getallen: `FFOverdrive.h/.cpp`. Regels: `FFOverdriveMode`. Speler: `FFArena`. Beeld en geluid: `FFOverdriveFx`. HUD: `FFOverdriveHUD.cpp`.
+
 ## Servers
 - **Zelf hosten** (geen extra installatie): Hoofdmenu → Spelen of Multiplayer → "Zelf hosten".
   Vrienden verbinden met jouw IP. Windows Firewall moet UDP 8832 toestaan.

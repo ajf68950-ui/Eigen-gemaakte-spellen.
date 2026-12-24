@@ -2,6 +2,8 @@
 #include "FFPlayerController.h"
 #include "FFGameInstance.h"
 #include "FFGameState.h"
+#include "FFOverdrive.h"
+#include "FFOverdriveState.h"
 #include "FFPlayerState.h"
 #include "FFCharacter.h"
 #include "FFWeapons.h"
@@ -188,6 +190,7 @@ TSharedRef<SWidget> SFFMainMenu::BuildHome()
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Title(LOCTEXT("title", "FRONTLINE FORGE"), 52) ]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 24)[ Label(LOCTEXT("sub", "LAN-shooter  |  Unreal-versie  |  tot 12 tegen 12"), 16, FLinearColor(0.6f, 0.6f, 0.58f)) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("play", "Spelen"), FSimpleDelegate::CreateLambda([O]() { if (UFFGameInstance* G = GI(O)) G->PlaySolo(); })) ]
+		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("overdrive", "Overdrive tegen bots"), FSimpleDelegate::CreateLambda([O]() { if (UFFGameInstance* G = GI(O)) G->PlayOverdrive(7); })) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("mp", "Multiplayer"), FSimpleDelegate::CreateLambda([this]() { Page(1); })) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("char", "Karakter"), FSimpleDelegate::CreateLambda([this]() { Page(2); })) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("set", "Instellingen"), FSimpleDelegate::CreateLambda([this]() { Page(3); })) ]
@@ -526,21 +529,47 @@ void SFFPauseMenu::Construct(const FArguments& Args)
 	Owner = Args._Owner;
 	TWeakObjectPtr<AFFPlayerController> O = Owner;
 	UFFGameInstance* G = GI(O);
+	const bool bOverdrive = O.IsValid() && O->GetWorld() && O->GetWorld()->GetGameState<AFFOverdriveState>();
+	const AFFPlayerState* PS = O.IsValid() ? O->GetPlayerState<AFFPlayerState>() : nullptr;
+	const uint8 Other = PS && PS->Team != 0 ? 0 : 1;       // Overdrive: meedoen of toekijken
+	const FText SwitchText = !bOverdrive ? LOCTEXT("switch", "Team of wapen wisselen") : (Other ? LOCTEXT("join", "Meedoen") : LOCTEXT("watch", "Alleen kijken"));
+
+	// Uitleg van Overdrive naast het menu
+	TSharedRef<SVerticalBox> Help = SNew(SVerticalBox);
+	if (bOverdrive)
+	{
+		Help->AddSlot().AutoHeight().Padding(0, 0, 0, 8)[ FFUI::Title(LOCTEXT("odT", "OVERDRIVE"), 24) ];
+		Help->AddSlot().AutoHeight().Padding(0, 0, 0, 10)[ SNew(SBox).WidthOverride(460.f)[ Label(LOCTEXT("odhelp", "Loop over wapens, leven en pantser om ze te pakken. Houd springen vast om vaart te houden. Schiet met de Hamer op de grond om hoger te springen.\n\nWapens: 1 t/m 6, muiswiel of Q/E, controller LB/RB. Stand: Tab of Select."), 15) ] ];
+		for (int32 k = 0; k < FFOD::PowerCount; k++)
+		{
+			const FFODItem* I = FFOD::FindItem(FFOD::PowerId(k));
+			Help->AddSlot().AutoHeight()[ Label(FText::FromString(I->Name + TEXT(": ") + I->Info), 15, I->Color * 0.7f + FLinearColor(0.3f, 0.3f, 0.3f, 0.3f)) ];
+		}
+	}
 	ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Center)
 	[
 		SAssignNew(Switcher, SWidgetSwitcher)
 		+ SWidgetSwitcher::Slot()
 		[
-			FFUI::Panel(
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
+			[ FFUI::Panel(
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)[ FFUI::Title(LOCTEXT("paused", "MENU"), 34) ]
 				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("resume", "Verder spelen"), FSimpleDelegate::CreateLambda([O]() { if (O.IsValid()) O->ShowScreen(EFFScreen::None); })) ]
-				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("switch", "Team of wapen wisselen"), FSimpleDelegate::CreateLambda([O]() { if (O.IsValid()) O->ShowScreen(EFFScreen::Prematch); })) ]
+				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(SwitchText, FSimpleDelegate::CreateLambda([O, bOverdrive, Other]()
+				{
+					if (!O.IsValid()) return;
+					if (bOverdrive) O->ServerRequestTeam(Other);
+					O->ShowScreen(bOverdrive ? EFFScreen::None : EFFScreen::Prematch);
+				})) ]
 				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("set", "Instellingen"), FSimpleDelegate::CreateLambda([this]() { ShowPage(Switcher, 1); })) ]
 				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("admin", "Admin"), FSimpleDelegate::CreateLambda([this]() { ShowPage(Switcher, 2); })) ]
 				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("tomenu", "Naar hoofdmenu"), FSimpleDelegate::CreateLambda([O]() { if (UFFGameInstance* G2 = GI(O)) G2->ReturnToMainMenu(); })) ]
 				+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("quit", "Afsluiten"), FSimpleDelegate::CreateLambda([O]() { if (O.IsValid()) O->ConsoleCommand(TEXT("quit")); })) ]
-			)
+			) ]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(bOverdrive ? 14.f : 0.f, 0, 0, 0)
+			[ SNew(SBox).Visibility(bOverdrive ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed)[ FFUI::Panel(Help) ] ]
 		]
 		+ SWidgetSwitcher::Slot()[ SNew(SFFSettings).Owner(Owner).OnBack(FSimpleDelegate::CreateLambda([this]() { ShowPage(Switcher, 0); })) ]
 		+ SWidgetSwitcher::Slot()

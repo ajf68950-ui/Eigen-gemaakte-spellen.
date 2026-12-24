@@ -4,6 +4,8 @@
 #include "FFPlayerController.h"
 #include "FFWeapons.h"
 #include "FFMovement.h"
+#include "FFArena.h"
+#include "FFOverdriveFx.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -52,6 +54,8 @@ AFFCharacter::AFFCharacter(const FObjectInitializer& ObjectInitializer)
 	// Het standaard skeletmesh van ACharacter gebruiken we (nog) niet.
 	GetMesh()->SetVisibility(false);
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Arena = CreateDefaultSubobject<UFFArena>(TEXT("Arena"));
 
 	FPCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FPCamera"));
 	FPCamera->SetupAttachment(GetCapsuleComponent());
@@ -298,7 +302,12 @@ void AFFCharacter::BuildWeaponModels()
 	{
 		const FName Id = WeaponId;
 		float MuzzleX = 60.f;
-		if (Id == "pistol")
+		if (Id == "shotgun" || Id == "rocket")      // alleen in Overdrive
+		{
+			UStaticMesh* const Shapes[] = { CubeMesh, CylMesh, SphereMesh, CylMesh };
+			for (const FFODPart& P : FFOD::GunParts(Id, MuzzleX)) Part(Root, Shapes[P.Shape & 3], P.Loc, P.Size, P.Rot, P.Color, bFP);
+		}
+		else if (Id == "pistol")
 		{
 			Part(Root, CubeMesh, FVector(6, 0, 2), FVector(19, 3.2f, 3.6f), FRotator::ZeroRotator, "gun_metal", bFP);
 			Part(Root, CubeMesh, FVector(-1, 0, -5), FVector(4.5f, 3, 10), FRotator(-15, 0, 0), "gun_poly", bFP);
@@ -339,8 +348,10 @@ void AFFCharacter::BuildWeaponModels()
 	Color("gun_metal", FLinearColor(0.025f, 0.025f, 0.028f));
 	Color("gun_poly", FLinearColor(0.04f, 0.04f, 0.035f));
 	Color("gun_wood", FLinearColor(0.12f, 0.06f, 0.025f));
+	Color("gun_red", FLinearColor(0.6f, 0.04f, 0.02f));
 	Color("flash", FLinearColor(8.f, 5.f, 1.5f));
 	UpdateViewMode();
+	if (WornPowers) DressPowers(WornPowers);
 }
 
 void AFFCharacter::ApplyLook()
@@ -381,16 +392,54 @@ void AFFCharacter::ApplyLook()
 
 void AFFCharacter::UpdateViewMode()
 {
-	const bool bLocal = IsLocallyControlled();
+	const bool bLocal = IsLocalHuman();
 	const bool bFP = bLocal && bFirstPerson;
 	FPCamera->SetActive(bFP);
 	TPCamera->SetActive(!bFP);
 	for (UStaticMeshComponent* C : BodyParts) if (C) C->SetOwnerNoSee(bFP);
+	for (UStaticMeshComponent* C : Auras) if (C) C->SetOwnerNoSee(bFP);
 	for (UStaticMeshComponent* C : WeaponParts)
 	{
 		if (!C) continue;
 		C->SetHiddenInGame(!bFP);
 		if (C == MuzzleFlashFP) C->SetVisibility(false);
+	}
+}
+
+// ------------------------------------------------------------------ Overdrive
+
+bool AFFCharacter::IsLocalHuman() const { return IsLocallyControlled() && Cast<APlayerController>(Controller) != nullptr; }
+
+void AFFCharacter::DressPowers(uint8 Flags)
+{
+	WornPowers = Flags;
+	for (UStaticMeshComponent* C : Auras) if (C) C->DestroyComponent();
+	Auras.Reset();
+	AFFOverdriveFx* Fx = AFFOverdriveFx::Get(GetWorld());
+	if (!Fx || BodyParts.Num() == 0) return;
+	const bool bGhost = Arena->Has(FFOD::Ghost);
+	const FLinearColor Haze(0.32f, 0.89f, 1.f);
+	for (const TArray<TObjectPtr<UStaticMeshComponent>>* List : { &BodyParts, &WeaponParts })
+	{
+		for (UStaticMeshComponent* C : *List)
+		{
+			if (!C || C->ComponentTags.Num() == 0 || C == MuzzleFlashFP || C == MuzzleFlashTP) continue;
+			const TObjectPtr<UMaterialInterface>* Own = ColorCache.Find(C->ComponentTags[0]);
+			C->SetMaterial(0, bGhost ? Fx->Glow(Haze, List == &BodyParts ? 0.05f : 0.15f) : (Own ? Own->Get() : nullptr));
+			C->SetCastShadow(!bGhost && List == &BodyParts);
+		}
+	}
+	// Per powerup een gekleurde gloed om het lijf; zelf zie je die alleen in 3e persoon
+	float Size = 95.f;
+	for (int32 k = 0; k < FFOD::PowerCount; k++)
+	{
+		if (k == FFOD::Ghost || !Arena->Has(k)) continue;
+		FFODPart P;
+		P.Shape = 2; P.Size = FVector(Size, Size, 205.f + Size - 95.f);
+		UStaticMeshComponent* C = Fx->MakePart(this, GetCapsuleComponent(), P, Fx->Glow(FFOD::FindItem(FFOD::PowerId(k))->Color, bGhost ? 0.07f : 0.2f));
+		C->SetOwnerNoSee(IsLocalHuman() && bFirstPerson);
+		Auras.Add(C);
+		Size += 10.f;
 	}
 }
 
@@ -406,6 +455,8 @@ void AFFCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
 	PIC->BindAxis("TurnRate", this, &AFFCharacter::TurnRate);
 	PIC->BindAxis("LookUpRate", this, &AFFCharacter::LookUpRate);
 	PIC->BindAction("Jump", IE_Pressed, this, &AFFCharacter::JumpPressed);
+	PIC->BindAction("Jump", IE_Released, this, &AFFCharacter::JumpReleased);
+	Arena->BindKeys(PIC);
 	PIC->BindAction("Fire", IE_Pressed, this, &AFFCharacter::FirePressed);
 	PIC->BindAction("Fire", IE_Released, this, &AFFCharacter::FireReleased);
 	PIC->BindAction("Aim", IE_Pressed, this, &AFFCharacter::AimPressed);
@@ -453,7 +504,9 @@ void AFFCharacter::LookUpRate(float V)
 
 void AFFCharacter::JumpPressed()
 {
-	if (bInputBlocked || bDead || bCrouchKeyHeld) return;
+	if (bInputBlocked || bDead) return;
+	bJumpHeld = true;
+	if (bCrouchKeyHeld || Arena->IsOn()) return;
 	if (WantStance > 0) WantStance = 0;      // springen vanuit hurken of liggen = opstaan
 	else Jump();
 }
@@ -471,7 +524,7 @@ void AFFCharacter::AimReleased() { bAiming = false; }
 
 void AFFCharacter::SprintPressed()
 {
-	if (bDead) return;
+	if (bDead || Arena->IsOn()) return;      // in Overdrive ren je altijd
 	if (WantStance == 1) WantStance = 0;     // sprinten = uit de hurk
 	bSprinting = true;
 	ServerSetSprint(true);
@@ -487,7 +540,7 @@ void AFFCharacter::ServerSetSprint_Implementation(bool bOn) { bSprinting = bOn; 
 
 void AFFCharacter::CrouchPressed()
 {
-	if (bDead || bInputBlocked) return;
+	if (bDead || bInputBlocked || Arena->IsOn()) return;
 	const APlayerController* PC = Cast<APlayerController>(Controller);
 	if (PC && PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Right))
 	{
@@ -510,7 +563,7 @@ void AFFCharacter::CrouchReleased()
 
 void AFFCharacter::PronePressed()
 {
-	if (bDead || bInputBlocked) return;
+	if (bDead || bInputBlocked || Arena->IsOn()) return;
 	if (WantStance == 2) { WantStance = 0; return; }
 	if (!GetCharacterMovement()->IsMovingOnGround()) return;
 	// Past je lichaam hier languit, eventueel na een stukje naar voren schuiven?
@@ -575,6 +628,12 @@ void AFFCharacter::UpdateStanceInput(float Dt)
 	const APlayerController* PC = Cast<APlayerController>(Controller);
 	UFFMovement* M = Cast<UFFMovement>(GetCharacterMovement());
 	if (!PC || !M) return;
+	if (bInputBlocked) bJumpHeld = false;
+	if (Arena->IsOn())                       // geen houdingen: Q/E en LB/RB wisselen hier van wapen
+	{
+		M->bHoldJump = bJumpHeld;
+		return;
+	}
 	if (bInputBlocked) { bCrouchKeyHeld = false; PadCrouchTime = -1.f; }
 	if (PadCrouchTime >= 0.f)
 	{
@@ -634,7 +693,11 @@ void AFFCharacter::UpdatePose(float Dt)
 	Lean = FMath::FInterpConstantTo(Lean, Want, Dt, 5.f);
 }
 
-void AFFCharacter::ReloadPressed() { if (!bDead && !bReloading) ServerReload(); }
+void AFFCharacter::ReloadPressed()
+{
+	if (Arena->IsOn()) { Arena->Next(); return; }      // niets te herladen: volgend wapen
+	if (!bDead && !bReloading) ServerReload();
+}
 
 void AFFCharacter::ToggleView()
 {
@@ -644,8 +707,21 @@ void AFFCharacter::ToggleView()
 
 // ------------------------------------------------------------------ schieten
 
+void AFFCharacter::Kick(float Degrees)
+{
+	if (Controller)
+	{
+		FRotator CR = Controller->GetControlRotation();
+		CR.Pitch += Degrees * (bAiming ? 0.6f : 1.f);
+		CR.Yaw += FMath::FRandRange(-0.25f, 0.25f) * Degrees;
+		Controller->SetControlRotation(CR);
+	}
+	RecoilPitch = 1.f;
+}
+
 void AFFCharacter::TryFireOnce()
 {
+	if (Arena->IsOn()) { Arena->TryFire(); return; }
 	const FFWeaponDef& D = FFWeapons::Get(WeaponId);
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now - LastShotTime < D.Interval || bReloading || AmmoMag <= 0 || bSprinting) return;
@@ -670,7 +746,7 @@ void AFFCharacter::TryFireOnce()
 
 void AFFCharacter::ServerFire_Implementation(FVector_NetQuantize100 Start, FVector_NetQuantizeNormal Dir, bool bAim, int32 Seed)
 {
-	if (bDead || bReloading || AmmoMag <= 0) return;
+	if (bDead || bReloading || AmmoMag <= 0 || Arena->IsOn()) return;
 	const FFWeaponDef& D = FFWeapons::Get(WeaponId);
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now - ServerLastShotTime < D.Interval * 0.8) return;          // te snel = weggooien
@@ -755,7 +831,7 @@ bool AFFCharacter::ServerApplyHit(AController* InstigatorController, int32 Damag
 void AFFCharacter::ServerReload_Implementation()
 {
 	const FFWeaponDef& D = FFWeapons::Get(WeaponId);
-	if (bDead || bReloading || AmmoMag >= D.Mag || AmmoReserve <= 0) return;
+	if (bDead || Arena->IsOn() || bReloading || AmmoMag >= D.Mag || AmmoReserve <= 0) return;
 	bReloading = true;
 	GetWorldTimerManager().SetTimer(ReloadTimer, this, &AFFCharacter::FinishReload, D.Reload, false);
 }
@@ -776,19 +852,22 @@ void AFFCharacter::MulticastShotFx_Implementation(FVector_NetQuantize End)
 	PlayShotFx(End);
 }
 
-void AFFCharacter::PlayShotFx(const FVector& End)
+FVector AFFCharacter::FlashMuzzle()
 {
 	FxTimer = 0.05f;
 	if (MuzzleLight) MuzzleLight->SetIntensity(4000.f);
-	UStaticMeshComponent* Flash = (IsLocallyControlled() && bFirstPerson) ? MuzzleFlashFP : MuzzleFlashTP;
-	if (Flash)
+	UStaticMeshComponent* Flash = (IsLocalHuman() && bFirstPerson) ? MuzzleFlashFP : MuzzleFlashTP;
+	if (!Flash) return GetPawnViewLocation();
+	Flash->SetVisibility(true);
+	Flash->SetRelativeRotation(FRotator(0.f, 0.f, FMath::FRandRange(0.f, 360.f)));
+	return Flash->GetComponentLocation();
+}
+
+void AFFCharacter::PlayShotFx(const FVector& End)
+{
+	const FVector Start = FlashMuzzle();
+	if (Tracer)
 	{
-		Flash->SetVisibility(true);
-		Flash->SetRelativeRotation(FRotator(0.f, 0.f, FMath::FRandRange(0.f, 360.f)));
-	}
-	if (Tracer && Flash)
-	{
-		const FVector Start = Flash->GetComponentLocation();
 		const FVector Delta = End - Start;
 		const float Len = Delta.Size();
 		if (Len > 150.f)
@@ -830,7 +909,7 @@ void AFFCharacter::OnRep_Dead()
 			BodyRoot->SetRelativeLocation(FVector(20.f, 0.f, -GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 15.f));
 		}
 		else if (Upper) Upper->SetRelativeRotation(FRotator(0.f, 0.f, 12.f));
-		if (IsLocallyControlled())
+		if (IsLocalHuman())
 		{
 			bFirstPerson = false;
 			UpdateViewMode();
@@ -849,13 +928,13 @@ void AFFCharacter::Tick(float Dt)
 		const float Target = bDead ? 0.f : (bSprinting ? SprintSpeed : WalkSpeed);
 		GetCharacterMovement()->MaxWalkSpeed = Target;
 	}
-	else if (IsLocallyControlled())
+	else if (IsLocalHuman())
 	{
 		GetCharacterMovement()->MaxWalkSpeed = bSprinting ? SprintSpeed : WalkSpeed;
 	}
-	if (IsLocallyControlled() && !bDead) UpdateStanceInput(Dt);
+	if (IsLocalHuman() && !bDead) UpdateStanceInput(Dt);
 	UpdatePose(Dt);
-	if ((IsLocallyControlled() && bAiming) || (LeanWish != 0 && !bSprinting)) GetCharacterMovement()->MaxWalkSpeed = FMath::Min(GetCharacterMovement()->MaxWalkSpeed, AimSpeed);
+	if (!Arena->IsOn() && ((IsLocalHuman() && bAiming) || (LeanWish != 0 && !bSprinting))) GetCharacterMovement()->MaxWalkSpeed = FMath::Min(GetCharacterMovement()->MaxWalkSpeed, AimSpeed);
 
 	if (GetNetMode() == NM_DedicatedServer) return;
 
@@ -863,10 +942,10 @@ void AFFCharacter::Tick(float Dt)
 	if (BuiltWeapon != WeaponId) BuildWeaponModels();
 
 	// Automatisch vuur
-	if (IsLocallyControlled() && bFireHeld && FFWeapons::Get(WeaponId).bAuto) TryFireOnce();
+	if (IsLocalHuman() && bFireHeld && FFWeapons::Get(WeaponId).bAuto) TryFireOnce();
 
 	// Zoom
-	if (IsLocallyControlled())
+	if (IsLocalHuman())
 	{
 		// Camera op de ogen van deze houding; bij leunen kantelt het beeld een beetje mee
 		const float LeanNow = GetPose().LeanNow(), Lying = FMath::Clamp(Low - 1.f, 0.f, 1.f);

@@ -5,6 +5,9 @@
 #include "FFGameInstance.h"
 #include "FFCharacter.h"
 #include "FFMenus.h"
+#include "FFOverdrive.h"
+#include "FFOverdriveFx.h"
+#include "FFOverdriveState.h"
 #include "Widgets/SWeakWidget.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Engine/GameViewportClient.h"
@@ -56,6 +59,8 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 	if (!IsLocalController()) return;
 	const bool bPlaying = GetPawn() && GetPawn()->IsA<AFFCharacter>();
+	// Overdrive kent geen team- of wapenkeuze: meteen spelen
+	if (Screen == EFFScreen::Prematch && GetWorld()->GetGameState<AFFOverdriveState>()) ShowScreen(EFFScreen::None);
 	if (bPlaying)
 	{
 		SpectateTarget.Reset();
@@ -113,6 +118,7 @@ void AFFPlayerController::ShowScreen(EFFScreen NewScreen)
 void AFFPlayerController::OnTeamMenu()
 {
 	if (Screen == EFFScreen::MainMenu) return;
+	if (GetWorld()->GetGameState<AFFOverdriveState>()) { OnPause(); return; }
 	ShowScreen(Screen == EFFScreen::Prematch ? EFFScreen::None : EFFScreen::Prematch);
 }
 
@@ -197,6 +203,35 @@ void AFFPlayerController::ServerAdmin_Implementation(const FString& Password, co
 	{
 		ClientAdminReply(GM->HandleAdmin(this, Password, Command));
 	}
+}
+
+void AFFPlayerController::ClientOverdrive_Implementation(const FString& Text, FName Kind, FName Item)
+{
+	const FFODItem* Def = FFOD::FindItem(Item);
+	const double Now = FPlatformTime::Seconds();
+	FName Tone = Kind;
+	if (Kind == "pick")
+	{
+		if (!Def) return;
+		PickNote.Text = Def->Name + (Def->Amount > 0 ? FString::Printf(TEXT("  +%d"), Def->Amount) : (Def->Info.IsEmpty() ? FString() : TEXT("  ") + Def->Info));
+		PickNote.Until = Now + 1.8;
+		PickNote.Color = Def->Color;
+		Tone = Def->Power >= 0 ? FName("power") : (Item == "mega" ? FName("mega") : FName("pickup"));
+	}
+	else if (Kind == "power_up" || Kind == "power_taken")
+	{
+		SmallNote.Text = Text;
+		SmallNote.Until = Now + 3.0;
+		SmallNote.Color = Def ? Def->Color : FLinearColor::White;
+	}
+	else
+	{
+		BigNote.Text = Text;
+		BigNote.Until = Now + 2.2;
+		BigNote.bBig = Kind != "frag";
+		BigNote.Color = Kind == "frag" ? FLinearColor(0.92f, 0.9f, 0.85f) : (Kind == "behind" ? FLinearColor(1.f, 0.5f, 0.4f) : FFUI::Accent);
+	}
+	if (AFFOverdriveFx* Fx = AFFOverdriveFx::Get(GetWorld())) Fx->Sound2D(Tone);
 }
 
 void AFFPlayerController::ClientAdminReply_Implementation(const FString& Text)

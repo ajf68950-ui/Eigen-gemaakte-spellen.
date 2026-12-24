@@ -1,4 +1,5 @@
 #include "FFGameInstance.h"
+#include "FFOverdriveMode.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Misc/SecureHash.h"
@@ -59,6 +60,22 @@ void UFFGameInstance::PlaySolo()
 	bShowMainMenu = false;
 	// Een listen server: je speelt zelf en vrienden kunnen op je IP:8832 meedoen.
 	UGameplayStatics::OpenLevel(this, MapPath, true, TEXT("listen"));
+}
+
+void UFFGameInstance::PlayOverdrive(int32 Bots)
+{
+	bShowMainMenu = false;
+	UGameplayStatics::OpenLevel(this, MapPath, true, FString::Printf(TEXT("listen?game=%s?Bots=%d"), *AFFOverdriveMode::StaticClass()->GetPathName(), Bots));
+}
+
+TSubclassOf<AGameModeBase> UFFGameInstance::OverrideGameModeClass(TSubclassOf<AGameModeBase> GameModeClass, const FString& MapName, const FString& Options, const FString& Portal) const
+{
+	const bool bAsked = !UGameplayStatics::ParseOption(Options, TEXT("game")).IsEmpty();
+	if (!bAsked && IsDedicatedServerInstance() && FPlatformMisc::GetEnvironmentVariable(TEXT("LANSHOOTER_MODE")).Equals(TEXT("overdrive"), ESearchCase::IgnoreCase))
+	{
+		return AFFOverdriveMode::StaticClass();
+	}
+	return Super::OverrideGameModeClass(GameModeClass, MapName, Options, Portal);
 }
 
 void UFFGameInstance::HostGame()

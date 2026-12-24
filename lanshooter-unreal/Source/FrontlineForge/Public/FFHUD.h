@@ -18,6 +18,10 @@ public:
 	virtual void DrawHUD() override;
 
 private:
+	// Overdrive (FFOverdriveHUD.cpp)
+	void DrawOverdrive(class AFFPlayerController* PC, class AFFOverdriveState* GS);
+	void DrawArenaStatus(class AFFCharacter* C);
+	void DrawArenaBoard(class AFFOverdriveState* GS);
 	void DrawCrosshair(class AFFCharacter* C);
 	void DrawStatus(class AFFCharacter* C);
 	void DrawTop(class AFFGameState* GS);
