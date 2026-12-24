@@ -157,6 +157,8 @@ protected:
 	UPROPERTY() TObjectPtr<USceneComponent> KneeR;
 	UPROPERTY() TObjectPtr<USceneComponent> ArmL;
 	UPROPERTY() TObjectPtr<USceneComponent> ArmR;
+	UPROPERTY() TObjectPtr<USceneComponent> ElbowL;
+	UPROPERTY() TObjectPtr<USceneComponent> ElbowR;
 	UPROPERTY() TObjectPtr<USceneComponent> Upper;     // bovenlijf: kantelt bij leunen en liggen
 	UPROPERTY() TObjectPtr<USceneComponent> Torso;
 	UPROPERTY() TObjectPtr<USceneComponent> Head;

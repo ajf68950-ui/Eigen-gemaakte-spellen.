@@ -38,7 +38,7 @@ namespace FF
         public float ReloadUntil;
         float _nextFire, _recoil, _fovNow, _low, _lean, _bobT, _stepT;
         /// <summary>Alleen voor HoudingTest: houding zonder toetsen.</summary>
-        public int? TestStance; public float TestLean;
+        public int? TestStance; public float TestLean, TestTurn;
         int _wantStance;          // met een tik gekozen houding (blijft staan)
         bool _triggerWasDown;
         int _seq;
@@ -125,7 +125,7 @@ namespace FF
             var look = GameInput.Look(dt, zoomFactor);
             _sway = Vector2.Lerp(_sway, look, 1f - Mathf.Exp(-12f * dt));
             float yawBefore = Yaw;
-            Yaw += look.x;
+            Yaw += look.x + TestTurn * dt;
             // Liggend kun je minder ver omhoog en omlaag kijken
             float lying = Mathf.Clamp01(_low - 1f);
             Pitch = Mathf.Clamp(Pitch - look.y, Mathf.Lerp(-85f, -45f, lying), Mathf.Lerp(85f, 30f, lying));

@@ -362,7 +362,7 @@ namespace FF
             float joint = footLen + thighLen * Mathf.Cos(86f * down * Mathf.Deg2Rad);
             joint = Mathf.Lerp(Mathf.Lerp(0.91f, 0.58f, down) - Mathf.Abs(c2) * 0.025f * amount, joint, still * down);
             joint = Mathf.Lerp(joint, 0.16f, Ease(0f, 0.9f, pr));
-            _hips.localPosition = new Vector3(0.13f * lean, joint + 0.04f * up, Mathf.Lerp(-0.08f * cr, -0.5f, pr * (2f - pr)));
+            _hips.localPosition = new Vector3(0.13f * lean, joint + 0.04f * up, Mathf.Lerp(-0.08f * cr, -0.5f, pr));
             float over = 90f * pr * (1.25f - 0.25f * pr);       // voorover, iets sneller dan de heup zakt
             var hips = Quaternion.Euler(over, 0, -6f * lean);
             _hips.localRotation = hips;

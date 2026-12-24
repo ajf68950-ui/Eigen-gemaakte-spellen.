@@ -29,7 +29,7 @@ static func apply(model: CharacterModel, gun: Node3D, low: float, lean: float, p
 	height = lerpf(height, 0.16, smoothstep(0.0, 0.9, lying))
 
 	# Romp: draait om de heup
-	var hip := Vector3(0.13 * l, height, lerpf(0.08 * cr, 0.5, lying * (2.0 - lying)))
+	var hip := Vector3(0.13 * l, height, lerpf(0.08 * cr, 0.5, lying))
 	var over := deg_to_rad(90.0) * lying * (1.25 - 0.25 * lying)     # voorover, iets sneller dan de heup zakt
 	var lie := Basis(Vector3.RIGHT, -over)
 	var bend := pitch * 0.4 * up - deg_to_rad(10.0 * (1.0 - still)) * cr + deg_to_rad(17.0) * lying
