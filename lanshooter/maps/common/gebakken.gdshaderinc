@@ -37,7 +37,7 @@ void fragment() {
 #else
 	vec3 licht = uitpakken(COLOR.rgb);
 #endif
-	licht = pow(licht, vec3(0.8));
+	licht = pow(licht, vec3(0.65));
 	licht *= 1.5 / (1.0 + 0.45 * dot(licht, vec3(0.333)));   // schaduwen iets lichter, zoals een camera ze laat zien
 	vec3 n = NORMAL;
 #ifdef NORMAAL

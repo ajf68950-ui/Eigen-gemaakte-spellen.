@@ -62,6 +62,9 @@ for part in 'abg':
     if 'gi' in d and part == 'b':
         weg = d['gi'].reshape(-1, 9).sum(1) < 1e-5; q = d['co'][d['ix']].reshape(-1, 3, 3); weg &= np.ptp(q, axis=1).max(1) < .25       # ligt helemaal in iets anders: nooit te zien
         d['gi'] = glad(d)
+        # De donkere kern van struiken zit helemaal in het blad: geef hem de helft van het licht op dat blad, anders is hij pikzwart
+        naam = np.repeat(np.array([str(m).split('.')[0] for m in d['mats']])[d['mi']], 3); kern, blad = naam == 'leaves_core', naam == 'leafcard'
+        if kern.any() and blad.any(): d['gi'][kern] = np.maximum(d['gi'][kern], d['gi'][blad].mean(0) * .5)
     ix = d['ix'].reshape(-1, 3); P = G(d['co']); nt = len(ix); cen = P[ix].mean(1)
     N = G(d['nr']).reshape(nt, 3, 3); U = d['uv'].reshape(nt, 3, 2) * [1, -1]
     X = d['uv2'].reshape(nt, 3, 2) * [1, -1] + [0, 1] if part == 'a' else enc(d['gi'].reshape(nt, 3, 3)) if 'gi' in d else np.ones((nt, 3, 3))
