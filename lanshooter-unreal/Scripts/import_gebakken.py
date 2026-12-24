@@ -16,7 +16,7 @@ BASIS = "/Game/Gebakken"
 SRC = os.environ.get("FF_IMPORT") or os.path.join(
     unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Import")
 # Afstand (cm) waarop meubels en klein spul verdwijnen
-AFSTAND = {0: 0, 1: 6500, 2: 2800}
+AFSTAND = {0: 0, 1: 16000, 2: 5000}   # op Laag telt 60% hiervan; auto's en zandzakken zijn dekking
 HELDERHEID = 1.6   # hoe fel het gebakken licht is; daarna per map te regelen in M_*-materialen
 
 assets = unreal.EditorAssetLibrary
@@ -76,6 +76,7 @@ Dekking = 1.0;
 #if SPIEGEL
 float g = saturate((1.0 - Ruw) * Glad);
 float3 v = Parameters.CameraVector;
+if (dot(n, v) < 0.0) n = -n;    // achterkant van een ruit of blad: anders telt die als volle spiegel
 float3 r = reflect(-v, n);
 float2 puv = float2(atan2(r.x, -r.y) / 6.2831853 + 0.5, acos(clamp(r.z, -1.0, 1.0)) / 3.14159265);
 float3 s = Texture2DSampleLevel(Spiegel, SpiegelSampler, puv, (1.0 - g) * 6.0).rgb;
@@ -186,7 +187,9 @@ def materialen(info):
     mid, uit = info["id"], {}
     pano0 = tex[mid + "_spiegel_buiten"]
     wit = assets.load_asset("/Engine/EngineResources/WhiteSquareTexture")
-    vlak = assets.load_asset("/Engine/EngineMaterials/DefaultNormal")
+    vlak = unreal.load_object(None, "/Engine/EngineMaterials/DefaultNormal.DefaultNormal")   # staat niet in het assetregister
+    if not wit or not vlak:
+        raise RuntimeError("Standaardtextuur van Unreal niet gevonden")
     for naam, d in info["materialen"].items():
         heeft_n = d["tex"] and d["nrm"] > 0 and not d["cut"] and d["tex"] + "_n" in tex
         glad = bool(d["spiegel"] and d["tex"] and d["tex"] + "_m" in tex)
@@ -289,9 +292,13 @@ def level(info, mats):
     lucht = zet(unreal.SkyLight, unreal.Vector(0, 0, 300), unreal.Rotator(), "Omgevingslicht", "Licht")
     c = lucht.get_component_by_class(unreal.SkyLightComponent)
     c.set_mobility(unreal.ComponentMobility.MOVABLE)
-    c.set_editor_property("source_type", unreal.SkyLightSourceType.SLS_CAPTURED_SCENE)
-    c.set_editor_property("intensity", 0.8)
+    # Vaste grijze kubus: zelf de lucht opnemen mislukt in het verpakte spel, dan zijn spelers zwart
+    c.set_editor_property("source_type", unreal.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP)
+    c.set_editor_property("cubemap", unreal.load_object(None, "/Engine/EngineResources/GrayLightTextureCube.GrayLightTextureCube"))
+    c.set_editor_property("intensity", 1.2)
+    c.set_editor_property("lower_hemisphere_is_black", False)
     koepel(info, mats)
+    grasland(textuur("grass", "grass.jpg"))
     pp = zet(unreal.PostProcessVolume, unreal.Vector(), unreal.Rotator(), "Belichting", "Licht")
     pp.set_editor_property("unbound", True)
     s = pp.get_editor_property("settings")
@@ -350,9 +357,48 @@ def koepel(info, mats):
         lib.recompile_material(m)
         assets.save_loaded_asset(m)
     a = zet(unreal.StaticMeshActor, unreal.Vector(), unreal.Rotator(), "Lucht", "Licht")
-    a.set_actor_scale3d(unreal.Vector(500, 500, 500))
+    a.set_actor_scale3d(unreal.Vector(1600, 1600, 1600))
     c = a.static_mesh_component
     c.set_static_mesh(assets.load_asset("/Engine/BasicShapes/Sphere"))
+    c.set_material(0, assets.load_asset(pad))
+    c.set_collision_profile_name("NoCollision")
+    c.set_editor_property("cast_shadow", False)
+
+
+def grasland(gras):
+    """Grasveld buiten de map tot aan de horizon, anders zie je achter het hek een grijze rand."""
+    pad = BASIS + "/Materialen/M_Grasland"
+    if not assets.does_asset_exist(pad):
+        m = tools.create_asset("M_Grasland", BASIS + "/Materialen", unreal.Material, unreal.MaterialFactoryNew())
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        plek = lib.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -900, 0)
+        t = lib.create_material_expression(m, unreal.MaterialExpressionTextureObjectParameter, -900, 200)
+        t.set_editor_property("parameter_name", "Kleur")
+        t.set_editor_property("texture", gras)
+        t.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        h = lib.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 400)
+        h.set_editor_property("parameter_name", "Helderheid")
+        h.set_editor_property("default_value", HELDERHEID)
+        c = lib.create_material_expression(m, unreal.MaterialExpressionCustom, -500, 0)
+        c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        # Twee schalen door elkaar tegen zichtbare herhaling; licht = gras in de zon uit de lichtkaart
+        c.set_editor_property("code", "float3 a = Texture2DSample(Kleur, KleurSampler, Plek.xy / 200.0).rgb;\nfloat3 b = Texture2DSample(Kleur, KleurSampler, Plek.yx / 1730.0).rgb;\nreturn (lerp(a, b, 0.5) + 0.035) * float3(1.08, 1.09, 1.17) * Helderheid;")
+        ing = []
+        for n in ("Plek", "Kleur", "Helderheid"):
+            i = unreal.CustomInput()
+            i.set_editor_property("input_name", n)
+            ing.append(i)
+        c.set_editor_property("inputs", ing)
+        for e, n in ((plek, "Plek"), (t, "Kleur"), (h, "Helderheid")):
+            if not lib.connect_material_expressions(e, "", c, n):
+                raise RuntimeError("M_Grasland: %s niet verbonden" % n)
+        lib.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        lib.recompile_material(m)
+        assets.save_loaded_asset(m)
+    a = zet(unreal.StaticMeshActor, unreal.Vector(0, 0, -8), unreal.Rotator(), "Grasland", "Beeld")
+    a.set_actor_scale3d(unreal.Vector(1500, 1500, 1))
+    c = a.static_mesh_component
+    c.set_static_mesh(assets.load_asset("/Engine/BasicShapes/Plane"))
     c.set_material(0, assets.load_asset(pad))
     c.set_collision_profile_name("NoCollision")
     c.set_editor_property("cast_shadow", False)

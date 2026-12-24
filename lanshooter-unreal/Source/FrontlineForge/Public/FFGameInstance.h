@@ -43,6 +43,7 @@ class FRONTLINEFORGE_API UFFGameInstance : public UGameInstance
 
 public:
 	virtual void Init() override;
+	virtual void OnStart() override;
 	/** Gekozen level voor Spelen, Overdrive en zelf hosten. */
 	FName CurrentMap() const;
 	FText CurrentMapName() const;

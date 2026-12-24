@@ -7,6 +7,7 @@
 #include "Misc/PackageName.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 
 static const TCHAR* SlotName = TEXT("FFProfile");
 
@@ -56,6 +57,12 @@ void UFFGameInstance::Init()
 		Save->PlayerName = FString::Printf(TEXT("Soldaat%d"), FMath::RandRange(100, 999));
 	}
 	Save->Look.Sanitize();
+}
+
+void UFFGameInstance::OnStart()
+{
+	Super::OnStart();
+	// Niet al in Init: daarna laadt de engine zijn eigen instellingen en stond alles weer op Episch.
 	if (!IsDedicatedServerInstance()) ApplyGraphics();
 }
 
@@ -77,18 +84,19 @@ void UFFGameInstance::ApplyGraphics()
 	S->ApplySettings(false);
 	S->SaveSettings();
 
-	// Extra zuinig op Laag (UHD 630): geen schaduwen van lampen, korter zicht.
-	if (GEngine)
+	// Extra zuinig op Laag (UHD 630). Zelfde voorrang als de schaalbaarheid, zodat Midden en Hoog het weer terugzetten.
+	if (Save->Quality == 0)
 	{
-		auto Exec = [](const TCHAR* Cmd) { if (GEngine && GEngine->GameViewport) GEngine->Exec(GEngine->GameViewport->GetWorld(), Cmd); };
-		if (Save->Quality == 0)
+		auto Set = [](const TCHAR* Name, float Value)
 		{
-			Exec(TEXT("r.Shadow.MaxResolution 512"));
-			Exec(TEXT("r.ViewDistanceScale 0.6"));
-			Exec(TEXT("r.SSR.Quality 0"));
-			Exec(TEXT("r.AmbientOcclusionLevels 0"));
-		}
+			if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name)) V->Set(Value, ECVF_SetByScalability);
+		};
+		Set(TEXT("r.Shadow.MaxResolution"), 512.f);
+		Set(TEXT("r.ViewDistanceScale"), 0.6f);
+		Set(TEXT("r.SSR.Quality"), 0.f);
+		Set(TEXT("r.AmbientOcclusionLevels"), 0.f);
 	}
+	UE_LOG(LogTemp, Display, TEXT("[FF] Kwaliteit %d toegepast (schaalbaarheid %d, scherpte %.0f%%)"), Save->Quality, S->GetOverallScalabilityLevel(), Save->ResolutionScale);
 }
 
 void UFFGameInstance::PlaySolo()
