@@ -92,7 +92,7 @@ namespace FF
             ["leafcard"] = new Def("leafcard", 1, C(1, 1, 1), 0.75f, 0) { Cutout = true },
             ["grasscard"] = new Def("grasscard", 1, C(1, 1, 1), 0.9f, 0) { Cutout = true, NoShadow = true },
             ["plantcard"] = new Def("plantcard", 1, C(1, 1, 1), 0.5f, 0) { Cutout = true },
-            ["leaves_core"] = new Def("", 1, C(0.10f, 0.13f, 0.06f), 1.0f, 0),
+            ["leaves_core"] = new Def("", 1, C(0.29f, 0.38f, 0.16f), 1.0f, 0),
             ["car_glass"] = new Def("", 1, C(0.05f, 0.06f, 0.07f), 0.05f, 0, 0.1f),
             ["lamp_off"] = new Def("", 1, C(0.80f, 0.82f, 0.84f), 0.12f, 0, 0.5f),
             ["red_glass"] = new Def("", 1, C(0.55f, 0.03f, 0.03f), 0.12f, 0),

@@ -61,7 +61,7 @@ def textuur(naam, bestand):
 
 CODE = """
 float3 licht = Licht * Licht * 8.0;
-licht = pow(max(licht, 0.0001), 0.8);
+licht = pow(max(licht, 0.0001), 0.65);
 licht *= 1.5 / (1.0 + 0.45 * dot(licht, float3(0.333, 0.333, 0.333)));
 float3 basis = Kleur.rgb * Tint.rgb;
 float3 ng = normalize(Parameters.TangentToWorld[2]);
