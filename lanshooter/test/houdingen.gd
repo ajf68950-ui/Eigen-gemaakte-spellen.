@@ -59,7 +59,8 @@ func _check_hits(m: CharacterModel, pose: Array) -> void:
 	var parts := [["hoofd", m._head.global_transform * Vector3(0, 0.12, 0), true],
 		["borst", m._torso.global_transform * Vector3(0, 1.22, 0), false],
 		["heup", m._torso.global_transform * Vector3(0, 0.93, 0), false],
-		["knie", m._knee_l.global_position, false]]
+		["linkerknie", m._knee_l.global_position, false],
+		["rechterknie", m._knee_r.global_position, false]]
 	for part in parts:
 		for side in [Vector3.FORWARD, Vector3.LEFT, Vector3.RIGHT, Vector3.BACK, Vector3.UP]:
 			if side == Vector3.UP and not part[2]:

@@ -106,7 +106,8 @@ namespace FF
                 ("hoofd", head.TransformPoint(0, 0.17f, 0.01f), true),
                 ("borst", spine.TransformPoint(0, 0.3f, 0), false),
                 ("heup", hips.position, false),
-                ("knie", hips.Find("BovenbeenL/OnderbeenL").position, false),
+                ("linkerknie", hips.Find("BovenbeenL/OnderbeenL").position, false),
+                ("rechterknie", hips.Find("BovenbeenR/OnderbeenR").position, false),
             };
             foreach (var (part, point, isHead) in parts)
                 foreach (var side in new[] { Vector3.forward, Vector3.left, Vector3.right, Vector3.up })
