@@ -2,14 +2,14 @@ using UnityEngine;
 
 namespace FF
 {
-    /// <summary>Spawnplek, botpunt, spectator-start, oppakplek (Overdrive), verstopplek van een vermiste of ophaalpunt in een bewerkbare map.</summary>
+    /// <summary>Spawnplek, botpunt, spectator-start, oppakplek (Overdrive), verstopplek van een vermiste, ophaalpunt of zone in een bewerkbare map.</summary>
     public class MapMarker : MonoBehaviour
     {
-        public enum Kind { SpawnTeam1, SpawnTeam2, BotPoint, Spectator, Pickup, Survivor, Rescue }
+        public enum Kind { SpawnTeam1, SpawnTeam2, BotPoint, Spectator, Pickup, Survivor, Rescue, Zone }
         public Kind Type = Kind.SpawnTeam1;
         [Tooltip("Alleen bij Pickup: Powerup (willekeurig), Triple, Turbo, Ghost, Shield, Regen, Mega, Health, HealthBig, Shard, Armor, ArmorHeavy, Ammo, Smg, Rifle, Shotgun, Rocket, Sniper. " +
                  "Zet je zelf geen Pickups in de map, dan kiest het spel de plekken. " +
-                 "Bij Survivor (vermiste): de houding zit, lig of hurk. Bij Rescue (ophaalpunt): straal in meters;team, bijvoorbeeld 3;1.")]
+                 "Bij Survivor (vermiste): de houding zit, lig of hurk. Bij Rescue (ophaalpunt): straal in meters;team, bijvoorbeeld 3;1. Bij Zone (modus Zones): de letter A, B of C.")]
         public string Item = "";
 
         /// <summary>Team (1 of 2) van een ophaalpunt uit Item ("straal;team"), anders 1.</summary>
@@ -47,6 +47,10 @@ namespace FF
                 case Kind.Rescue:
                     Gizmos.color = new Color(0.2f, 0.9f, 0.4f);
                     Gizmos.DrawWireSphere(p, RadiusOf(Item));
+                    break;
+                case Kind.Zone:
+                    Gizmos.color = new Color(1f, 0.9f, 0.3f);
+                    Gizmos.DrawWireSphere(p, GoalRules.ZoneRadius);
                     break;
                 case Kind.Spectator:
                     Gizmos.color = Color.white;

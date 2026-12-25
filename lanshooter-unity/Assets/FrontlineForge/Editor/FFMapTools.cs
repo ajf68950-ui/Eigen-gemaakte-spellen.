@@ -127,6 +127,12 @@ namespace FF.EditorTools
                     foreach (var r in map.RescueZones)
                         Marker(found, "Ophaalpunt Team " + o, MapMarker.Kind.Rescue, r.pos, 0f, r.radius.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";" + o++);
                 }
+                if (map.Zones.Count > 0)
+                {
+                    var zones = new GameObject("Zones").transform;
+                    zones.SetParent(markers, false);
+                    foreach (var z in map.Zones) Marker(zones, "Zone " + z.name, MapMarker.Kind.Zone, z.pos, 0f, z.name);
+                }
 
                 EditorUtility.DisplayProgressBar("Frontline Forge", "Meshes en materialen bewaren...", 0.5f);
                 string dir = DataDir + "/" + id;
