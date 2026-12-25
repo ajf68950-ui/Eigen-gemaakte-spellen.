@@ -43,7 +43,7 @@ namespace FF
 
     /// <summary>
     /// Alle maps. Twee soorten:
-    /// - code-maps (DagbestedingMap, ArenaMap) die zichzelf opbouwen;
+    /// - code-maps (DagbestedingMap, ArenaMap, HospitalMap) die zichzelf opbouwen;
     /// - bewerkbare maps: een prefab in Resources/FFMaps/&lt;id&gt;.prefab met een MapInfo erop.
     ///   Bestaat die prefab, dan wint hij van de code-map met dezelfde id. Maken en bewerken
     ///   via het editor-menu "Frontline Forge > Maps". Lijst staat in Resources/FFMaps/maps.txt.
@@ -51,7 +51,7 @@ namespace FF
     public static class MapRegistry
     {
         public const string DefaultMap = "dagbesteding";   // GOK: zelfde standaard als Godot-versie
-        public static readonly string[] CodeIds = { "dagbesteding", "arena" };
+        public static readonly string[] CodeIds = { "dagbesteding", "arena", "ziekenhuis" };
 
         static string[] _ids;
         static Dictionary<string, (string name, string desc)> _index;
@@ -91,6 +91,7 @@ namespace FF
             switch (id)
             {
                 case "arena": return new ArenaMap();
+                case "ziekenhuis": return new HospitalMap();
                 default: return new DagbestedingMap();
             }
         }
