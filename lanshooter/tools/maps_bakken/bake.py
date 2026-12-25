@@ -31,7 +31,7 @@ for q in quads:
     if len(S[key(q[3],q[4])])==2 and len(q[1])==2: dead[q[0].name]+=q[1]
     else: keep.append(q)
 print('vlakken',len(quads),'weg',len(quads)-len(keep))
-inside=(lambda p:abs(p[0])<30.9 and abs(p[1])<30.9) if 'arena' in binf else lambda p:(-25.75<p[0]<25.75 and -10.35<p[1]<10.35 and p[2]<3.05)
+sys.path.insert(0,HIER); from kaarten import KAARTEN; KAART=KAARTEN[os.path.basename(binf)[:-4]]; inside=lambda p:bool(KAART['binnen'](p))
 R=[]
 for q in keep:
     p,nn=q[3],q[4]; k=int(abs(nn).argmax())
@@ -114,6 +114,6 @@ if G: np.savez(out+'_g.npz',**dump(join(G),0))
 __import__('json').dump(defs,open(out+'_mats.json','w'))
 # weerspiegeling: panorama binnen en buiten
 cam=bpy.data.cameras.new('c'); cam.type='PANO'; cam.panorama_type='EQUIRECTANGULAR'; co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co; sc.render.resolution_x=512; sc.render.resolution_y=256; sc.cycles.samples=48; sc.cycles.use_denoising=True; sc.render.image_settings.file_format='HDR'
-for nm,p in ((('buiten',(0,0,1.7)),) if 'arena' in binf else (('binnen',(-8,0.2,1.5)),('bar',(16,-4.5,1.7)),('buiten',(0,-15.5,1.7)))):
+for nm,p in KAART['panos']:
     co.location=p; co.rotation_euler=(math.pi/2,0,0); sc.render.filepath=f'{out}_{nm}.hdr'; bpy.ops.render.render(write_still=True)
 print('klaar',time.time()-T0)

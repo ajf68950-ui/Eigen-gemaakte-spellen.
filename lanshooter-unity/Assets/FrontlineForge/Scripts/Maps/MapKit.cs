@@ -120,7 +120,7 @@ namespace FF
                 {
                     // Schilderij: hele plaatje op de voorkant
                     var b = Get(mat, tier, (p0 + p2) * 0.5f);
-                    Quad(b, p0, p1, p2, p3, wn, new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1));
+                    Quad(b, p0, p1, p2, p3, wn, new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, 0));
                 }
                 else
                 {

@@ -135,7 +135,7 @@ namespace FF
             ["zh_gevel"] = new Def("brick", 1.4f, C(0.74f, 0.70f, 0.68f), 0.95f, 1.0f),
             ["zh_matras"] = new Def("fabric", 0.5f, C(0.72f, 0.66f, 0.52f), 1.0f, 0.6f),
             ["zh_laken"] = new Def("fabric", 0.5f, C(0.86f, 0.86f, 0.82f), 1.0f, 0.5f),
-            ["zh_gordijn"] = new Def("fabric", 0.5f, C(0.50f, 0.64f, 0.58f), 1.0f, 0.5f),
+            ["zh_gordijn"] = new Def("fabric", 0.5f, C(0.66f, 0.86f, 0.77f), 1.0f, 0.5f),
             ["zh_kuip"] = new Def("", 1, C(0.62f, 0.34f, 0.14f), 0.5f, 0),
             ["zh_gat"] = new Def("zh_gat", 1, C(1, 1, 1), 0.95f, 0) { Cutout = true, NoShadow = true },
             ["zh_papier"] = new Def("zh_papier", 1, C(1, 1, 1), 0.95f, 0) { Cutout = true, NoShadow = true },

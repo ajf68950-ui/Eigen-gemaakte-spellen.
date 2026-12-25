@@ -130,7 +130,7 @@ namespace FF
         {
             new[] { 5f, 18f, 0f, 2.0f, 7f, 0f }, new[] { 55f, 18f, 0f, 2.0f, 7f, 0f }, new[] { 14f, 18f, 0f, 1.6f, 6f, 0f }, new[] { 46f, 18f, 0f, 1.6f, 6f, 0f },
             new[] { 24f, 6f, 0f, 2.2f, 7f, 0f }, new[] { 36f, 6f, 0f, 1.8f, 7f, 0f }, new[] { 30f, 24.5f, 0f, 2.0f, 7f, 0f }, new[] { 22.5f, 11.5f, 0f, 1.6f, 6f, 0f },
-            new[] { 5f, 4f, 0f, 1.5f, 7f, 0f }, new[] { 50f, 4.5f, 0f, 1.8f, 8f, 0f }, new[] { 14.8f, 12.4f, 0f, 1.5f, 6f, 0f }, new[] { 45.2f, 12.6f, 0f, 1.8f, 7f, 0f },
+            new[] { 5f, 4f, 0f, 1.5f, 7f, 0f }, new[] { 46f, 4.5f, 0f, 1.5f, 7f, 0f }, new[] { 54.4f, 4.5f, 0f, 1.5f, 7f, 0f }, new[] { 14.8f, 12.4f, 0f, 1.5f, 6f, 0f }, new[] { 45.2f, 12.6f, 0f, 1.8f, 7f, 0f },
             new[] { 3.6f, 24f, 0f, 1.4f, 6f, 0f }, new[] { 14.2f, 24f, 0f, 1.6f, 7f, 0f }, new[] { 45.8f, 24f, 0f, 1.6f, 7f, 0f }, new[] { 12f, 32f, 0f, 1.8f, 8f, 0f },
             new[] { 25f, 31f, 0f, 1.7f, 8f, 0f }, new[] { 35f, 31f, 0f, 1.7f, 8f, 0f }, new[] { 8.2f, 20.4f, 0f, 1.6f, 6f, 0f }, new[] { 51.8f, 20.4f, 0f, 1.6f, 6f, 0f },
             new[] { 4f, 12.6f, 0f, 1.3f, 6f, 0f }, new[] { 56.4f, 24f, 0f, 1.4f, 6f, 0f }, new[] { 46f, 32f, 0f, 1.6f, 8f, 1f },
@@ -251,7 +251,6 @@ namespace FF
                     PBox(x - 0.05f, h[1] - 0.1f, x + 0.05f, h[1] + len, H + 0.02f, H + 0.18f, "zh_plank", 1);
                     if (_k.Rand(0, 1) < 0.6f) PBox(x - 0.05f, h[3] - _k.Rand(0.3f, 0.9f), x + 0.05f, h[3] + 0.1f, H + 0.02f, H + 0.18f, "zh_plank", 1);
                 }
-                _k.Box(T(h[0] + 0.7f, cz, 12f, H - 0.75f) * MapKit.Rot(Vector3.forward, 1.05f), Vector3.zero, V(2.1f, 0.12f, 0.16f), "zh_plank", 1, 0.01f);
                 Put("zh_puin_a", cx, cz, cx * 40f, V(1.3f, 0.5f, 1.3f));
                 Put("zh_platen", cx + 1.1f, cz - 0.6f, 30f, Vector3.zero);
                 foreach (var g in new[] { V(-1.0f, 0, 0.8f), V(0.9f, 0, 0.9f), V(0.2f, 0.45f, 0.1f), V(-0.8f, 0, -0.9f) }) Props.GrassTuft(_k, T(cx + g.x, cz + g.z, g.x * 90f, g.y), 0.9f);
@@ -400,9 +399,9 @@ namespace FF
                 // Dorpel en kozijn
                 WallBox(w, c - t - 0.05f, c + t + 0.05f, g0 - 0.03f, g1 + 0.03f, lo - 0.005f, lo + 0.035f, shutter ? "metal" : "zh_beton", 1);
                 foreach (var e in new[] { g0, g1 - 0.06f }) WallBox(w, c - 0.05f, c + 0.05f, e, e + 0.06f, lo, hi, "zh_deur", 1);
-                WallBox(w, c - 0.05f, c + 0.05f, g0, g1, hi - 0.06f, hi, "zh_deur", 1);
+                WallBox(w, c - 0.05f, c + 0.05f, g0 + 0.06f, g1 - 0.06f, hi - 0.06f, hi, "zh_deur", 1);
                 if (shutter) return;
-                WallBox(w, c - 0.05f, c + 0.05f, g0, g1, lo, lo + 0.07f, "zh_deur", 1);
+                WallBox(w, c - 0.05f, c + 0.05f, g0 + 0.06f, g1 - 0.06f, lo, lo + 0.07f, "zh_deur", 1);
                 WallBox(w, c - 0.04f, c + 0.04f, mid - 0.03f, mid + 0.03f, lo, hi, "zh_deur", 1);
                 WallBox(w, c - 0.03f, c + 0.03f, g0, g1, hi - 0.5f, hi - 0.45f, "zh_deur", 1);
                 WallSolid(new Wall { Hor = w.Hor, C = c, Thick = 0.08f }, mid - 0.04f, mid + 0.04f, lo, hi);
@@ -431,37 +430,44 @@ namespace FF
             if (g.Kind != 'o' || width < 2.3f)
             {
                 foreach (var e in new[] { g0, g1 - 0.07f }) WallBox(w, c - t - 0.02f, c + t + 0.02f, e, e + 0.07f, y0, hi, "zh_deur", 1);
-                WallBox(w, c - t - 0.02f, c + t + 0.02f, g0, g1, hi - 0.07f, hi, "zh_deur", 1);
+                WallBox(w, c - t - 0.02f, c + t + 0.02f, g0 + 0.07f, g1 - 0.07f, hi - 0.07f, hi, "zh_deur", 1);
             }
             if (g.Kind == 'o') return;
-            // Deurbladen: openstaand (d) of eruit gevallen en tegen de muur gezet (x)
+            // Deurbladen: plat tegen de muur opengeklapt (d) of eruit en ernaast gezet (x). Altijd met botsing en
+            // nooit in de doorgang; is er naast de opening geen dichte muur, dan is de deur weg.
             int leaves = width > 1.5f ? 2 : 1; float lw = (width - 0.14f) / leaves;
             for (int i = 0; i < leaves; i++)
             {
-                bool first = i == 0; float hinge = first ? g0 + 0.07f : g1 - 0.07f; int sgn = Mathf.RoundToInt(g.Mid * 10f) % 2 == 0 ? 1 : -1;
-                if (g.Kind == 'x')
+                bool first = i == 0; int want = Mathf.RoundToInt(g.Mid * 10f) % 2 == 0 ? 1 : -1;
+                foreach (int side in new[] { want, -want })
                 {
-                    if (i > 0 || width > 1.7f && w.Thick > 0.3f) continue;
-                    float at = g1 + 0.12f + lw / 2f;     // naast de opening, schuin tegen de muur
-                    var lean = (w.Hor ? T(at, c + sgn * (t + 0.24f), sgn > 0 ? 0 : 180, y0) : T(c + sgn * (t + 0.24f), at, sgn > 0 ? 90 : -90, y0)) * MapKit.Rot(Vector3.right, -0.19f);
-                    if (RoomAt(w, at, sgn) != null) Leaf(lean * MapKit.Move(V(0, 1.03f, 0)), lw);
-                    continue;
+                    float s0 = first ? g0 - lw - 0.08f : g1 + 0.03f, s1 = first ? g0 - 0.03f : g1 + lw + 0.08f;
+                    if (!Free(w, s0, s1, side)) continue;
+                    float at = (s0 + s1) / 2f, face = c + side * (t + (g.Kind == 'x' ? 0.2f : 0.05f));
+                    var p = w.Hor ? T(at, face, side > 0 ? 0 : 180, y0) : T(face, at, side > 0 ? 90 : -90, y0);
+                    if (g.Kind == 'x') p = p * MapKit.Rot(Vector3.right, -0.15f);
+                    Leaf(p * MapKit.Move(V(0, 1.03f, 0)), lw);
+                    break;
                 }
-                float ang = _k.Rand(82f, 112f);
-                // Blad draait om de hangzijde de ruimte in
-                var pivot = w.Hor ? T(hinge, c + sgn * t, 0, y0) : T(c + sgn * t, hinge, -90, y0);
-                float dir = first ? 1f : -1f;      // richting van het blad langs de muur, dicht
-                float turn = w.Hor ? sgn : -sgn;
-                var rot = MapKit.Rot(Vector3.up, -dir * turn * ang * Mathf.Deg2Rad);
-                Leaf(pivot * rot * MapKit.Move(V(dir * lw / 2f, 1.03f, 0)), lw);
+                if (g.Kind == 'x') break;
             }
+        }
+
+        /// <summary>Is dit stuk muur aan die kant dicht, zonder andere opening of dwarsmuur?</summary>
+        bool Free(Wall w, float s0, float s1, int side)
+        {
+            if (s0 < w.A + 0.1f || s1 > w.B - 0.1f || RoomAt(w, (s0 + s1) / 2f, side) == null) return false;
+            foreach (var g in w.Gaps) if (g.Mid + g.Width / 2f > s0 + 0.09f && g.Mid - g.Width / 2f < s1 - 0.09f) return false;
+            foreach (var o in _rooms == Rooms ? Ground : Cellar)
+                if (o.Hor != w.Hor && o.C > s0 - 0.12f && o.C < s1 + 0.12f && w.C + side * 0.4f > o.A && w.C + side * 0.4f < o.B) return false;
+            return true;
         }
 
         void Leaf(Matrix4x4 t, float w)
         {
-            _k.Box(t, Vector3.zero, V(w, 2.03f, 0.045f), "zh_deur", 1, 0.006f);
+            _k.Box(t, Vector3.zero, V(w, 2.03f, 0.045f), "zh_deur", 1, 0.006f, true);
             _k.Box(t, V(0, -0.86f, 0), V(w - 0.06f, 0.26f, 0.052f), "metal", 2);
-            _k.Box(t, V(0, 0.52f, 0), V(0.30f, 0.44f, 0.05f), "black", 2);
+            _k.Box(t, V(0, 0.52f, 0), V(0.30f, 0.44f, 0.05f), "car_glass", 2);
             foreach (var z in new[] { -0.045f, 0.045f }) _k.Box(t, V(w / 2f - 0.09f, 0.0f, z), V(0.12f, 0.02f, 0.02f), "chrome", 2);
         }
 
@@ -727,13 +733,13 @@ namespace FF
                 foreach (var z in new[] { e ? 6.0f : 1.6f, e ? 7.2f : 2.8f, e ? 8.4f : 4.0f }) Props.Sink(_k, T(X(28.36f), z, Y(90)));
             }
             // Hal: balie, wachtbanken, omgevallen kast
-            PBox(27.2f, 28.6f, 32.8f, 29.2f, 0f, 1.08f, "wood_dark", 1, true, 0.02f); PBox(27.1f, 28.5f, 32.9f, 29.4f, 1.08f, 1.14f, "granite", 1, false, 0.01f);
+            PBox(27.2f, 28.6f, 32.8f, 29.2f, 0f, 1.08f, "zh_plank", 1, true, 0.02f); PBox(27.1f, 28.5f, 32.9f, 29.4f, 1.08f, 1.14f, "granite", 1, false, 0.01f);
             PBox(27.2f, 27.4f, 27.8f, 28.6f, 0f, 1.08f, "wood_dark", 1, true, 0.02f); PBox(32.2f, 27.4f, 32.8f, 28.6f, 0f, 1.08f, "wood_dark", 1, true, 0.02f); Props.OfficeChair(_k, T(29.2f, 27.9f, 40));
             foreach (bool e in new[] { false, true })
             {
                 float X(float x) => e ? 60f - x : x; float Y(float a) => e ? -a : a;
                 Put("zh_wachtstoelen", X(22.4f), 32.0f, Y(90), V(2.2f, 0.8f, 0.5f)); Put("zh_wachtstoelen", X(24.4f), 34.9f, 180, V(2.2f, 0.8f, 0.5f)); PBox(X(25.6f) - 0.25f, 31.0f, X(25.6f) + 0.25f, 31.5f, 0f, H, "zh_wand", 0, true);
-                Props.Sofa(_k, T(X(20.0f), 27.6f, Y(90)), 1.8f, "fabric_red"); Heap("zh_puin_b", X(27.6f), 33.8f, 120, 0.7f, 0.25f); Props.Plant(_k, T(X(19.6f), 35.4f), 1.0f);
+                Props.Sofa(_k, T(X(20.0f), 27.6f, Y(90)), 1.8f, "fabric_red"); Heap("zh_puin_b", X(27.6f), 33.8f, 120, 0.7f, 0.25f); Props.Plant(_k, T(X(20.2f), 35.0f), 0.8f);
                 // Ringgang
                 Gurney(X(19.7f), 15.4f, 0); Put("zh_wachtstoelen", X(27.0f), 10.42f, 0, V(2.2f, 0.8f, 0.5f)); Chair(X(21.2f), 22.0f, Y(-120)); Props.Bookshelf(_k, T(X(24.4f), 25.7f, 180), e ? 0.9f : 0.9f);
             }
@@ -791,7 +797,7 @@ namespace FF
         {
             void Sign(float x, float z, float yaw, string art, float y = 2.62f, float w = 1.9f) => Props.Picture(_k, T(x, z, yaw, _y + y), w, w * 0.156f + 0.05f, "art_zh_" + art, "zh_roest");
             Sign(9.3f, 16.6f, 0, "a", 2.75f); Sign(50.7f, 16.6f, 0, "b", 2.75f); Sign(8.2f, 19.4f, 180, "kelder", 2.75f); Sign(51.8f, 19.4f, 180, "kelder", 2.75f); Sign(15f, 16.6f, 0, "rontgen"); Sign(45f, 16.6f, 0, "lab"); Sign(3.5f, 19.4f, 180, "wc"); Sign(45.8f, 19.4f, 180, "archief");
-            Sign(30f, 10.1f, 0, "ok"); Sign(19.1f, 31f, 90, "kantine"); Sign(40.9f, 31f, -90, "kapel"); Sign(30f, 28.51f, 0, "receptie", 0.72f, 2.4f);
+            Sign(30f, 10.1f, 0, "ok"); Sign(19.1f, 31f, 90, "kantine"); Sign(40.9f, 31f, -90, "kapel"); Sign(30f, 29.21f, 0, "receptie", 0.66f, 2.6f);
             Hang(9.9f, 28.1f, 0, 1.2f, 1.5f, t => Props.NoticeBoard(_k, t)); Hang(24.0f, 10.1f, 0, 0f, 2.5f, t => Props.Clock(_k, t)); Hang(31.9f, 6.4f, -90, 1.2f, 1.5f, t => Props.Whiteboard(_k, t, 1.2f, 0.8f)); Hang(40.9f, 14.6f, -90, 1.2f, 1.5f, t => Props.NoticeBoard(_k, t));
             Hang(19.1f, 8.9f, 90, 0.3f, 0f, t => { }); Hang(6.4f, 16.6f, 0, 0.3f, 0f, t => Props.Extinguisher(_k, t)); Hang(53.6f, 16.6f, 0, 0.3f, 0f, t => Props.Extinguisher(_k, t));
             if (!_k.Visuals) return;
@@ -826,7 +832,7 @@ namespace FF
                 var c = T(l[0], l[1], l[0] > 12f && l[0] < 48f && l[1] < 13f ? 0 : 90, ceil);
                 _k.Model(c, "zh_tl", 1); _k.Box(c, V(0, -0.103f, -0.05f), V(1.16f, 0.03f, 0.03f), "zh_tl_aan", 0);
             }
-            foreach (var p in new[] { V(8.6f, 6.4f, 20), V(10.8f, 18f, 80), V(17.6f, 17.8f, 0), V(28.4f, 11.6f, 0), V(20.6f, 20f, 90), V(39.5f, 14.6f, 70), V(50.8f, 12.4f, 90), V(46.4f, 7f, 15), V(8f, 34.4f, 0), V(38.4f, 28.4f, 30), V(22f, 34f, 0), V(52.4f, 18f, 90) }) _k.Model(T(p.x, p.y, p.z, H), "zh_tl_los", 1);
+            foreach (var p in new[] { V(8.6f, 6.4f, 20), V(10.8f, 18f, 80), V(17.6f, 17.8f, 0), V(28.4f, 11.6f, 0), V(20.6f, 20f, 90), V(39.5f, 14.6f, 70), V(50.8f, 12.4f, 90), V(50.2f, 6.4f, 15), V(8f, 34.4f, 0), V(38.4f, 28.4f, 30), V(22f, 34f, 0), V(52.4f, 18f, 90) }) _k.Model(T(p.x, p.y, p.z, H), "zh_tl_los", 1);
         }
 
         void Markers()
@@ -850,6 +856,8 @@ namespace FF
             Hide(59.2f, 3.6f, -90, "zit"); Hide(42.0f, 5.9f, 90, "hurk"); Hide(57.8f, 10.0f, -90, "zit"); Hide(48.7f, 15.8f, 180, "zit"); Hide(39.6f, 9.2f, 180, "lig"); Hide(59.2f, 20.4f, -90, "hurk"); Hide(49.7f, 27.2f, 180, "zit"); Hide(59.2f, 29.0f, -90, "hurk", 0.16f);
             Hide(46.9f, 21.4f, 180, "lig", CELLAR); Hide(41.9f, 34.8f, 180, "zit", CELLAR);
             Hide(28.4f, 27.8f, 0, "hurk"); Hide(23.0f, 14.2f, 45, "zit"); Hide(31.7f, 34.6f, 180, "hurk", CELLAR);
+            // Zones (modus Zones): A west, B midden, C oost
+            Zones.Add((U(9.4f, 32.2f), "A")); Zones.Add((U(30f, 25f), "B")); Zones.Add((U(50.6f, 32f), "C"));
             // Ophaalpunten naast de ambulances
             RescueZones.Add((U(-7.4f, 14.0f), 2.5f)); RescueZones.Add((U(67.4f, 14.0f), 2.5f));
         }
@@ -868,7 +876,7 @@ namespace FF
                 go.transform.position = U(l[0], l[1], flood ? l[2] + 1.75f : (cellar ? -SLAB : H) - 0.3f);
                 var p = go.AddComponent<Light>();
                 p.type = LightType.Point; p.color = flood ? new Color(1f, 0.74f, 0.44f) : new Color(0.80f, 0.94f, 1f);
-                p.intensity = l[3]; p.range = l[4]; p.shadows = LightShadows.None; p.renderMode = LightRenderMode.ForcePixel;
+                p.intensity = l[3] * (flood ? 1.25f : 1.7f); p.range = l[4] * 1.2f; p.shadows = LightShadows.None; p.renderMode = LightRenderMode.ForcePixel;
             }
             // Bewolkte middag: zwakke zon, veel zacht licht uit de lucht
             var sun = new GameObject("Zon").AddComponent<Light>();
@@ -881,7 +889,7 @@ namespace FF
             RenderSettings.ambientEquatorColor = new Color(0.26f, 0.27f, 0.27f);
             RenderSettings.ambientGroundColor = new Color(0.12f, 0.12f, 0.11f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.60f, 0.63f, 0.64f); RenderSettings.fogStartDistance = 18f; RenderSettings.fogEndDistance = 120f;
+            RenderSettings.fogColor = new Color(0.60f, 0.63f, 0.64f); RenderSettings.fogStartDistance = 30f; RenderSettings.fogEndDistance = 220f;
         }
     }
 }

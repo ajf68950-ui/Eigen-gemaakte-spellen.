@@ -1,5 +1,5 @@
 @echo off
-rem Maakt de levels Dagbesteding_Licht en Testarena uit de map Import (zie import_gebakken.py).
+rem Maakt de levels Dagbesteding_Licht, Testarena en Ziekenhuis uit de map Import (zie import_gebakken.py).
 rem Sluit eerst de Unreal Editor. Het level Dagbesteding blijft zoals het is.
 if "%UE_ROOT%"=="" set UE_ROOT=C:\Epic Games\UE_5.9
 set PROJ=%~dp0..\FrontlineForge.uproject

@@ -1,4 +1,4 @@
-"""Maakt levels met gebakken licht: /Game/Maps/Dagbesteding_Licht en /Game/Maps/Testarena.
+"""Maakt levels met gebakken licht: /Game/Maps/Dagbesteding_Licht, Testarena en Ziekenhuis.
 
 Nodig: map Import (of FF_IMPORT) met <id>.glb, <id>.json en Texturen, gemaakt door Scripts/naar_unreal.py.
 Draaien via Scripts/Gebakken-maps-importeren.bat. Het oude level /Game/Maps/Dagbesteding blijft zoals het is.
@@ -11,7 +11,7 @@ import time
 
 import unreal
 
-LEVELS = {"dagbesteding": "/Game/Maps/Dagbesteding_Licht", "arena": "/Game/Maps/Testarena"}
+LEVELS = {"dagbesteding": "/Game/Maps/Dagbesteding_Licht", "arena": "/Game/Maps/Testarena", "ziekenhuis": "/Game/Maps/Ziekenhuis"}
 BASIS = "/Game/Gebakken"
 SRC = os.environ.get("FF_IMPORT") or os.path.join(
     unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Import")
@@ -298,7 +298,8 @@ def level(info, mats):
     c.set_editor_property("intensity", 1.2)
     c.set_editor_property("lower_hemisphere_is_black", False)
     koepel(info, mats)
-    grasland(textuur("grass", "grass.jpg"))
+    if mid in ("dagbesteding", "arena"):    # andere maps hebben zelf gras tot de horizon (en een kelder waar dit vlak doorheen zou lopen)
+        grasland(textuur("grass", "grass.jpg"))
     pp = zet(unreal.PostProcessVolume, unreal.Vector(), unreal.Rotator(), "Belichting", "Licht")
     pp.set_editor_property("unbound", True)
     s = pp.get_editor_property("settings")
@@ -308,10 +309,16 @@ def level(info, mats):
         s.set_editor_property(k, w)
     pp.set_editor_property("settings", s)
 
-    n = 0
+    n, eigen = 0, info.get("map") if mid not in ("dagbesteding", "arena") else None
+
+    def punt(p, yaw=0.0, op=0.0):    # Unity (meters, z naar voren) -> Unreal (centimeters)
+        return unreal.Vector(p[0] * 100, -p[2] * 100, p[1] * 100 + op), unreal.Rotator(0, 0, yaw - 90)
+
     for team in (1, 2):
         if mid == "dagbesteding":
             plekken = [(t.translation, t.rotation.rotator()) for t in unreal.FFMapBuilder.get_spawns(team)]
+        elif eigen:
+            plekken = [punt(p, yaw, 95) for p, yaw in eigen["spawns"][team - 1]]
         else:
             zijde = -1 if team == 1 else 1
             plekken = [(unreal.Vector(-500 + (i % 4) * 330, zijde * (2500 + (i // 4) * 150), 100), unreal.Rotator(0, 0, -90 * zijde)) for i in range(12)]
@@ -321,6 +328,13 @@ def level(info, mats):
             n += 1
     t = unreal.FFMapBuilder.get_spectator_start()
     plek, rot = (t.translation, t.rotation.rotator()) if mid == "dagbesteding" else (unreal.Vector(0, 2900, 1200), unreal.Rotator(0, -20, -90))
+    if eigen:
+        plek, rot = punt(eigen["toeschouwer"])
+        doelen = [("Vermist_%02d" % (i + 1), p, yaw, ["Survivor", houding]) for i, (p, yaw, houding) in enumerate(eigen["vermisten"])]
+        doelen += [("Ophaalpunt_%d" % (i + 1), p, 0, ["Rescue", str(straal), "Team%d" % (i + 1)]) for i, (p, straal) in enumerate(eigen["ophalen"])]
+        doelen += [("Zone_" + naam, p, 0, ["Zone", naam]) for p, naam in eigen["zones"]]
+        for naam, p, yaw, tags in doelen:
+            zet(unreal.TargetPoint, *punt(p, yaw), naam, "Speelpunten").set_editor_property("tags", [unreal.Name(t) for t in tags])
     zet(unreal.PlayerStart, plek, rot, "Toeschouwer", "Spawns").set_editor_property("player_start_tag", "Spectator")
     if not levels.save_current_level():
         raise RuntimeError("Level opslaan mislukt: " + pad)
@@ -329,15 +343,16 @@ def level(info, mats):
 
 def koepel(info, mats):
     """Fotolucht op een grote bol om de map."""
-    pad = BASIS + "/Materialen/M_Lucht"
+    foto = info.get("lucht", "lucht2d")
+    pad = BASIS + "/Materialen/M_Lucht" + foto[7:]
     if not assets.does_asset_exist(pad):
-        m = tools.create_asset("M_Lucht", BASIS + "/Materialen", unreal.Material, unreal.MaterialFactoryNew())
+        m = tools.create_asset("M_Lucht" + foto[7:], BASIS + "/Materialen", unreal.Material, unreal.MaterialFactoryNew())
         m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
         m.set_editor_property("two_sided", True)
         m.set_editor_property("is_sky", True)
         t = lib.create_material_expression(m, unreal.MaterialExpressionTextureObjectParameter, -700, 0)
         t.set_editor_property("parameter_name", "Lucht")
-        t.set_editor_property("texture", textuur_lucht())
+        t.set_editor_property("texture", textuur_lucht(foto))
         t.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
         h = lib.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, 250)
         h.set_editor_property("parameter_name", "Helderheid")
@@ -404,10 +419,10 @@ def grasland(gras):
     c.set_editor_property("cast_shadow", False)
 
 
-def textuur_lucht():
-    pad = BASIS + "/Texturen/lucht2d"
+def textuur_lucht(naam):
+    pad = BASIS + "/Texturen/" + naam
     if not assets.does_asset_exist(pad):
-        importeer(os.path.join(SRC, "Texturen", "lucht2d.exr"), BASIS + "/Texturen")
+        importeer(os.path.join(SRC, "Texturen", naam + ".exr"), BASIS + "/Texturen")
     t = assets.load_asset(pad)
     t.set_editor_property("srgb", False)
     t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_HDR_COMPRESSED)
@@ -415,7 +430,7 @@ def textuur_lucht():
     return t
 
 
-for id_ in (os.environ.get("FF_MAPS") or "dagbesteding,arena").split(","):
+for id_ in (os.environ.get("FF_MAPS") or "dagbesteding,arena,ziekenhuis").split(","):
     with open(os.path.join(SRC, id_ + ".json"), encoding="utf-8") as f:
         gegevens = json.load(f)
     level(gegevens, materialen(gegevens))

@@ -58,4 +58,5 @@ func _pas_kwaliteit_toe() -> void:
 	var env := get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env and env.environment:
 		env.environment.glow_enabled = q == "high"
+	get_viewport().use_occlusion_culling = get_node_or_null("Beeld/Schild") != null
 	get_viewport().msaa_3d = Viewport.MSAA_2X if q == "high" else Viewport.MSAA_DISABLED

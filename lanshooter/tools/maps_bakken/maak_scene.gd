@@ -70,6 +70,18 @@ func _maak(id: String) -> void:
 		root.add_child(mi)
 		mi.owner = root
 		i += 1
+	if _info.get("schild") != null:
+		var p := _floats(_info["schild"]["pos"])
+		var pv := PackedVector3Array(); pv.resize(p.size() / 3)
+		for k in pv.size(): pv[k] = Vector3(p[k * 3], p[k * 3 + 1], p[k * 3 + 2])
+		var r: Array = _info["schild"]["ix"]
+		var occ := ArrayOccluder3D.new()
+		occ.set_arrays(pv, _bin.slice(int(r[0]), int(r[0]) + int(r[1])).to_int32_array())
+		var oi := OccluderInstance3D.new()
+		oi.name = "Schild"
+		oi.occluder = occ
+		root.add_child(oi)
+		oi.owner = root
 	_bewaar(root, UIT + id + "_beeld.scn")
 
 	var body := StaticBody3D.new()

@@ -30,7 +30,9 @@ namespace FF.EditorTools
         static void MenuDag() => BakeAsk("dagbesteding");
         [MenuItem("Frontline Forge/Maps/Licht bakken: Testarena", false, 111)]
         static void MenuArena() => BakeAsk("arena");
-        [MenuItem("Frontline Forge/Maps/Licht bakken: gekozen map (prefab)", false, 112)]
+        [MenuItem("Frontline Forge/Maps/Licht bakken: Verlaten ziekenhuis", false, 112)]
+        static void MenuHospital() => BakeAsk("ziekenhuis");
+        [MenuItem("Frontline Forge/Maps/Licht bakken: gekozen map (prefab)", false, 113)]
         static void MenuSelected()
         {
             string path = AssetDatabase.GetAssetPath(Selection.activeObject);
@@ -87,7 +89,7 @@ namespace FF.EditorTools
             if (baked == null) baked = root.AddComponent<BakedLight>();
             baked.Color = new Texture2D[0];
 
-            if (info.Sky == null) info.Sky = SkyMaterial();
+            if (info.Sky == null) info.Sky = SkyMaterial(id);
             EnsureVolume(root);
 
             // ---- lampen
@@ -152,7 +154,7 @@ namespace FF.EditorTools
             }
 
             var bounds = PlayBounds(root, info);
-            var probeGo = PlaceProbes(bounds);
+            var probeGo = PlaceProbes(root, bounds);
             var reflect = PlaceReflections(root, bounds);
 
             // ---- instellingen
@@ -313,7 +315,7 @@ namespace FF.EditorTools
             return b;
         }
 
-        static LightProbeGroup PlaceProbes(Bounds b)
+        static LightProbeGroup PlaceProbes(GameObject root, Bounds b)
         {
             var pts = new List<Vector3>();
             void Add(Vector3 p) { if (!Physics.CheckSphere(p, 0.09f)) pts.Add(p); }
@@ -323,6 +325,15 @@ namespace FF.EditorTools
                     var p = new Vector3(x, 0.25f, z);
                     if (Roofed(p)) { Add(p); Add(new Vector3(x, 1.2f, z)); Add(new Vector3(x, 2.6f, z)); }
                 }
+            // Kelder: de laagste markering geeft de vloerhoogte; alleen waar daar echt een vloer ligt
+            float low = root.GetComponentsInChildren<MapMarker>().Select(m => m.transform.position.y).DefaultIfEmpty(0f).Min();
+            if (low < -1f)
+                for (float x = b.min.x + 0.5f; x < b.max.x; x += 1.25f)
+                    for (float z = b.min.z + 0.5f; z < b.max.z; z += 1.25f)
+                    {
+                        var p = new Vector3(x, low + 0.25f, z);
+                        if (Physics.Raycast(p + Vector3.up, Vector3.down, 1.6f) && Roofed(p)) { Add(p); Add(p + Vector3.up * 0.95f); Add(p + Vector3.up * 2.35f); }
+                    }
             for (float x = b.min.x + 0.5f; x < b.max.x; x += 3.5f)
                 for (float z = b.min.z + 0.5f; z < b.max.z; z += 3.5f)
                     if (!Roofed(new Vector3(x, 0.25f, z)))
@@ -373,7 +384,7 @@ namespace FF.EditorTools
                 float D(Vector3 d) => Physics.Raycast(p + Vector3.up * 0.9f, d, out var h, 14f) ? h.distance : 14f;
                 float e = D(Vector3.right), w = D(Vector3.left), n = D(Vector3.forward), s = D(Vector3.back);
                 var box = new Bounds();
-                box.SetMinMax(new Vector3(p.x - w, 0f, p.z - s), new Vector3(p.x + e, 3f, p.z + n));
+                box.SetMinMax(new Vector3(p.x - w, p.y - 1.5f, p.z - s), new Vector3(p.x + e, p.y + 1.5f, p.z + n));
                 used.Add(box);
                 Make("Ruimte " + used.Count, p, box, 1, true);
             }
@@ -382,15 +393,16 @@ namespace FF.EditorTools
 
         // ------------------------------------------------------------ lucht en beeld
 
-        /// <summary>Foto-lucht als Sky/lucht.hdr of .exr er is, anders Unity's berekende lucht.</summary>
-        public static Material SkyMaterial()
+        /// <summary>Foto-lucht als Sky/lucht.hdr of .exr er is, anders Unity's berekende lucht. Een map met een eigen lucht (Sky/lucht_[id].hdr) krijgt die.</summary>
+        public static Material SkyMaterial(string id = "")
         {
             Directory.CreateDirectory(SkyDir);
-            string path = SkyDir + "/lucht.mat";
+            string name = id != "" && File.Exists(SkyDir + "/lucht_" + id + ".hdr") ? "/lucht_" + id : "/lucht";
+            string path = SkyDir + name + ".mat";
             // Zonder mipmaps: anders loopt er een lichte streep door de lucht waar de foto rond is
             foreach (var ext in new[] { ".hdr", ".exr" })
-                if (AssetImporter.GetAtPath(SkyDir + "/lucht" + ext) is TextureImporter ti && ti.mipmapEnabled) { ti.mipmapEnabled = false; ti.SaveAndReimport(); }
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(SkyDir + "/lucht.hdr") ?? AssetDatabase.LoadAssetAtPath<Texture2D>(SkyDir + "/lucht.exr");
+                if (AssetImporter.GetAtPath(SkyDir + name + ext) is TextureImporter ti && ti.mipmapEnabled) { ti.mipmapEnabled = false; ti.SaveAndReimport(); }
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(SkyDir + name + ".hdr") ?? AssetDatabase.LoadAssetAtPath<Texture2D>(SkyDir + name + ".exr");
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             var shader = Shader.Find(tex != null ? "Skybox/Panoramic" : "Skybox/Procedural");
             if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
@@ -465,6 +477,15 @@ namespace FF.EditorTools
             ("erker", new Vector3(44f, 1.7f, 27f), new Vector3(37f, 1.5f, 20.5f)), ("lucht", new Vector3(62f, 26f, 48f), new Vector3(24f, 0f, 14f)),
         };
 
+        static readonly (string name, Vector3 pos, Vector3 look)[] HospitalShots =
+        {
+            ("gang", new Vector3(18f, 1.65f, 18f), new Vector3(3f, 1.4f, 18f)), ("zaal", new Vector3(1f, 1.7f, 8f), new Vector3(14f, 0.8f, 2f)),
+            ("balie", new Vector3(30f, 1.65f, 35.4f), new Vector3(28f, 1.1f, 28.5f)), ("kinderzaal", new Vector3(42f, 1.7f, 5f), new Vector3(56f, 0.7f, 3f)),
+            ("ok", new Vector3(21f, 1.7f, 9f), new Vector3(24f, 1.2f, 3f)), ("kapel", new Vector3(43f, 1.7f, 34.5f), new Vector3(56f, 1.2f, 30f)),
+            ("ketelhuis", new Vector3(23.4f, -1.65f, 29f), new Vector3(34f, -2f, 26f)), ("mortuarium", new Vector3(21f, -1.65f, 29f), new Vector3(12f, -2.2f, 34f)),
+            ("binnentuin", new Vector3(23f, 1.7f, 22f), new Vector3(33f, 1.5f, 15f)), ("voorkant", new Vector3(20f, 1.8f, 45f), new Vector3(31f, 2.2f, 36f)),
+        };
+
         public static void Photos(string id, string outDir)
         {
             Directory.CreateDirectory(outDir);
@@ -480,6 +501,7 @@ namespace FF.EditorTools
             var tex = new Texture2D(1600, 900, TextureFormat.RGB24, false);
             cam.targetTexture = rt;
             var shots = id == "dagbesteding" ? Shots.Select(s => (s.name, new Vector3(s.pos.x - 25.8f, s.pos.y, 10.42f - s.pos.z), new Vector3(s.look.x - 25.8f, s.look.y, 10.42f - s.look.z)))
+                : id == "ziekenhuis" ? HospitalShots.Select(s => (s.name, new Vector3(s.pos.x - 30f, s.pos.y, 18f - s.pos.z), new Vector3(s.look.x - 30f, s.look.y, 18f - s.look.z)))
                 : new[] { ("overzicht", map.SpectatorStart, Vector3.zero), ("spawn", map.Spawns[0][0].pos + Vector3.up * 1.6f, Vector3.up), ("midden", new Vector3(5f, 1.7f, -9f), new Vector3(-6f, 1f, 4f)), ("hoek", new Vector3(-24f, 1.7f, 20f), new Vector3(6f, 1f, -4f)) };
             foreach (var (name, pos, look) in shots)
             {

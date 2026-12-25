@@ -3,6 +3,7 @@ python3 naar_godot.py <bake-prefix> <botsing.col> <map-id> <godot-projectmap> <m
 import sys, os, json, struct, shutil, numpy as np
 from PIL import Image
 pre, col, mid, proj, texdir = sys.argv[1:6]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kaarten import KAARTEN; KAART = KAARTEN[mid]
 CELL = 12.0; RANGE = 8.0          # vakgrootte in meters; hoogste lichtwaarde die in 8 bit past
 FOTO = proj + '/maps/common/foto/'; OUT = proj + '/maps/baked/'; TMP = proj + '/maps/baked/_tussen/'
 for d in (FOTO, OUT, TMP): os.makedirs(d, exist_ok=True)
@@ -10,10 +11,10 @@ open(TMP + '.gdignore', 'w').close()
 mats = json.load(open(pre + '_mats.json')); enc = lambda l: np.sqrt(np.clip(l, 0, RANGE) / RANGE)
 G = lambda p: np.c_[p[:, 0], p[:, 2], -p[:, 1]]      # Blender (z omhoog) -> Godot (y omhoog)
 
-lm = np.load(pre + '_lm.npy').astype('f4')
+lm = np.load(pre + '_lm.npy').astype('f4') + KAART.get('opvullen', 0)
 # Pixels die in een andere muur liggen zijn zwart: vullen vanuit de buren
 from scipy.ndimage import uniform_filter, binary_dilation
-L = lm.sum(2); goed = ~binary_dilation(uniform_filter((L <= 1e-6).astype('f4'), 5) > .6, np.ones((3, 3)))
+L = lm.sum(2); goed = ~binary_dilation(uniform_filter((L <= 3 * KAART.get('opvullen', 0) + 1e-6).astype('f4'), 5) > .6, np.ones((3, 3)))
 for _ in range(14):
     g = goed.astype('f4'); w = uniform_filter(g, 3); v = np.stack([uniform_filter(lm[..., k] * g, 3) for k in range(3)], 2) / np.maximum(w, 1e-6)[..., None]
     nieuw = ~goed & (w > .01); lm[nieuw] = v[nieuw]; goed |= nieuw
@@ -61,16 +62,14 @@ for part in 'abg':
     weg = None
     if 'gi' in d and part == 'b':
         weg = d['gi'].reshape(-1, 9).sum(1) < 1e-5; q = d['co'][d['ix']].reshape(-1, 3, 3); weg &= np.ptp(q, axis=1).max(1) < .25       # ligt helemaal in iets anders: nooit te zien
-        d['gi'] = glad(d)
+        d['gi'] = glad(d) + KAART.get('opvullen', 0)
         # De donkere kern van struiken zit helemaal in het blad: geef hem de helft van het licht op dat blad, anders is hij pikzwart
         naam = np.repeat(np.array([str(m).split('.')[0] for m in d['mats']])[d['mi']], 3); kern, blad = naam == 'leaves_core', naam == 'leafcard'
         if kern.any() and blad.any(): d['gi'][kern] = np.maximum(d['gi'][kern], d['gi'][blad].mean(0) * .5)
     ix = d['ix'].reshape(-1, 3); P = G(d['co']); nt = len(ix); cen = P[ix].mean(1)
     N = G(d['nr']).reshape(nt, 3, 3); U = d['uv'].reshape(nt, 3, 2) * [1, -1]
     X = d['uv2'].reshape(nt, 3, 2) * [1, -1] + [0, 1] if part == 'a' else enc(d['gi'].reshape(nt, 3, 3)) if 'gi' in d else np.ones((nt, 3, 3))
-    if mid == 'dagbesteding':
-        ins = (abs(cen[:, 0]) < 25.75) & (abs(cen[:, 2]) < 10.4) & (cen[:, 1] < 3.05); pano = np.where(ins, np.where(cen[:, 0] > 9, 2, 1), 0)
-    else: pano = np.zeros(nt, int)
+    pano = KAART['welk'](d['co'][ix].mean(1))
     for m in range(len(d['mats'])):
         name = str(d['mats'][m]).split('.')[0]; D = mats.get(name)
         s0 = d['mi'] == m
@@ -87,6 +86,11 @@ for part in 'abg':
 c = open(col, 'rb').read(); n = struct.unpack_from('i', c)[0]; B = np.frombuffer(c, 'f4', n * 15, 4).reshape(-1, 15).copy()
 B[:, [2, 5, 8]] *= -1; B[:, 9:11] *= -1      # z spiegelen; derde as omdraaien zodat het rechtshandig blijft
 boxes = np.round(B, 5).tolist()
+# Grote dichte vlakken (muren, vloeren, plafonds) verbergen wat erachter ligt: die kamers tekent Godot dan niet
+d = np.load(pre + '_a.npz'); ix = d['ix'].reshape(-1, 3); P = G(d['co']).astype('f4'); q = P[ix]
+groot = (np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / 2 > .9) & (np.ptp(q, axis=1).max(1) < 20) & KAART['binnen'](d['co'][ix].mean(1))
+ov, oi = np.unique(np.round(q[groot].reshape(-1, 3), 3), axis=0, return_inverse=True)
+schild = dict(pos=put(ov.astype('f4')), ix=put(oi.reshape(-1).astype('i4'))) if mid not in ('arena', 'dagbesteding') else None
 for name in used:
     t = mats[name]['tex']
     for suf in ('', '_n', '_m') if t else ():
@@ -97,11 +101,11 @@ for name in used:
                     im = Image.open(s).convert('RGBA').getchannel('A'); im.resize((512, 512)).save(FOTO + t + '_m.png'); imp(FOTO + t + '_m.png')
                 else: shutil.copy(s, FOTO + t + suf + e); imp(FOTO + t + suf + e, suf == '_n')
                 break
-panos = ['buiten'] + (['binnen', 'bar'] if mid == 'dagbesteding' else [])
+panos = [p[0] for p in KAART['panos']]
 for p in panos:
     import bpy
     i = bpy.data.images.load(f'{pre}_{p}.hdr'); w, h = i.size; a = np.empty(w * h * 4, 'f4'); i.pixels.foreach_get(a); a = a.reshape(h, w, 4)[::-1, :, :3]
     f = OUT + f'{mid}_spiegel_{p}.png'; Image.fromarray((enc(a) * 255 + .5).astype('u1')).save(f); imp(f, vram=False)
 open(TMP + mid + '.bin', 'wb').write(b''.join(blob))
-json.dump(dict(id=mid, meshes=hdr, boxes=boxes, panos=panos, mats={k: mats[k] for k in used}), open(TMP + mid + '.json', 'w'))
+json.dump(dict(id=mid, meshes=hdr, boxes=boxes, panos=panos, schild=schild, map=json.load(open(col[:-4] + '.json')) if os.path.exists(col[:-4] + '.json') else None, mats={k: mats[k] for k in used}), open(TMP + mid + '.json', 'w'))
 print(mid, len(hdr), 'meshes', sum(h['ix'][1] for h in hdr) // 12, 'driehoeken', len(boxes), 'botsvormen')

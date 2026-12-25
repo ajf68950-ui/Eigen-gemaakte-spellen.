@@ -5,7 +5,7 @@ _s=open(os.path.dirname(os.path.abspath(__file__))+'/models.py').read(); exec(_s
 exec(_s[_s.index('def leafcards('):_s.index('def tree(')])
 TILE.update(zh_metaal=1.2,zh_roest=1.2,zh_puin=1.2,zh_plank=1.5,zh_beton=2.0,zh_plafond=1.2,sandbag=.5,fabric_green=.5,bigbag=.5)
 R=random.Random; pp=lambda *a:[V(p) for p in a]; ME='zh_metaal'; RXh=RX(pi/2)
-def wiel(m,x,y,z,r=.05,mat='black'): m.lathe(mat,[(0,-.014),(r*.8,-.014),(r,-.008),(r,.008),(r*.8,.014),(0,.014)],(x,y,z),12,RZ(pi/2))
+def wiel(m,x,y,z,r=.05,mat='black'): m.lathe(mat,[(0,-.014),(r,-.011),(r,.011),(0,.014)],(x,y,z),8,RZ(pi/2))
 def matras(m,mat,w,l,y,h=.13,seed=1,kuil=.05,rot=None,c=(0,0,0)):
     """doorgezakt matras of laken als dichte vorm"""
     r=R(seed); f=[r.uniform(0,6) for _ in range(4)]; bm=bmesh.new(); bmesh.ops.create_cube(bm,size=2); bmesh.ops.subdivide_edges(bm,edges=bm.edges[:],cuts=5,use_grid_fill=True)

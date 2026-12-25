@@ -26,6 +26,11 @@ const MAPS := {
 		"solo": "res://maps/arena/arena.tscn",
 		"world": "res://maps/arena/arena_world.tscn",
 	},
+	"ziekenhuis": {
+		"name": "Verlaten ziekenhuis",
+		"solo": "res://maps/ziekenhuis/ziekenhuis.tscn",
+		"world": "res://maps/ziekenhuis/ziekenhuis_world.tscn",
+	},
 }
 ## GOK: nieuwe map is meteen de standaard op de server. Oude arena: "-- --map=arena".
 const DEFAULT_MAP := "dagbesteding"
