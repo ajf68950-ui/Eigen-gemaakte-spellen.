@@ -65,6 +65,10 @@ func _try_add(c: Vector2i, y: float, step: float) -> void:
 		return
 	var top := Vector3(c.x * CELL, y + step + 0.3, c.y * CELL)
 	var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (step * 2.0 + 0.3)))
+	if hit and hit.normal.y < 0.7:
+		# Precies op de naad tussen twee vloerdelen lijkt het een wand: ernaast nog eens meten
+		top += Vector3(0.03, 0, 0.03)
+		hit = _space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (step * 2.0 + 0.3)))
 	if hit.is_empty() or hit.normal.y < 0.7:
 		return
 	var p: Vector3 = hit.position
@@ -132,7 +136,7 @@ func nearest(pos: Vector3, max_dist: float, min_open := 0) -> int:
 					var d := nodes[n] - pos
 					if absf(d.y) < 1.6:
 						d.y *= 0.3   # verder weg = andere verdieping
-					if d.length_squared() < best_d and openness[n] >= min_open:
+					if d.length_squared() < best_d and (min_open == 0 or openness[n] >= min_open):
 						best_d = d.length_squared()
 						best = n
 					n = _under[n]

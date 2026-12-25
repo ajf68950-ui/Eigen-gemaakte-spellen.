@@ -90,7 +90,12 @@ namespace FF
             if (have >= 0) return have;
             var top = new Vector3(x * Cell, y + step + 0.3f, z * Cell);
             if (!Physics.Raycast(top, Vector3.down, out var hit, step * 2f + 0.3f, mask, QueryTriggerInteraction.Ignore)) return -1;
-            if (hit.normal.y < 0.7f) return -1;
+            if (hit.normal.y < 0.7f)
+            {
+                // Precies op de naad tussen twee vloerdelen lijkt het een wand: ernaast nog eens meten
+                top += new Vector3(0.03f, 0, 0.03f);
+                if (!Physics.Raycast(top, Vector3.down, out hit, step * 2f + 0.3f, mask, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f) return -1;
+            }
             var p = hit.point;
             have = At(x, z, p.y, 1f);        // zelfde vloer, van een andere kant bereikt
             if (have >= 0) return have;
