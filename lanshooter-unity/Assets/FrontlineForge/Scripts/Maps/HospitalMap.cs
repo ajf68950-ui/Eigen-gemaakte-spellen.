@@ -798,7 +798,7 @@ namespace FF
             void Sign(float x, float z, float yaw, string art, float y = 2.62f, float w = 1.9f) => Props.Picture(_k, T(x, z, yaw, _y + y), w, w * 0.156f + 0.05f, "art_zh_" + art, "zh_roest");
             Sign(9.3f, 16.6f, 0, "a", 2.75f); Sign(50.7f, 16.6f, 0, "b", 2.75f); Sign(8.2f, 19.4f, 180, "kelder", 2.75f); Sign(51.8f, 19.4f, 180, "kelder", 2.75f); Sign(15f, 16.6f, 0, "rontgen"); Sign(45f, 16.6f, 0, "lab"); Sign(3.5f, 19.4f, 180, "wc"); Sign(45.8f, 19.4f, 180, "archief");
             Sign(30f, 10.1f, 0, "ok"); Sign(19.1f, 31f, 90, "kantine"); Sign(40.9f, 31f, -90, "kapel"); Sign(30f, 29.21f, 0, "receptie", 0.66f, 2.6f);
-            Hang(9.9f, 28.1f, 0, 1.2f, 1.5f, t => Props.NoticeBoard(_k, t)); Hang(24.0f, 10.1f, 0, 0f, 2.5f, t => Props.Clock(_k, t)); Hang(31.9f, 6.4f, -90, 1.2f, 1.5f, t => Props.Whiteboard(_k, t, 1.2f, 0.8f)); Hang(40.9f, 14.6f, -90, 1.2f, 1.5f, t => Props.NoticeBoard(_k, t));
+            Hang(9.9f, 28.1f, 0, 1.2f, 1.5f, t => Props.NoticeBoard(_k, t)); Hang(24.0f, 10.1f, 0, 0f, 2.5f, t => Props.Clock(_k, t)); Hang(31.9f, 1.6f, -90, 1.2f, 1.5f, t => Props.Whiteboard(_k, t, 1.2f, 0.8f)); Hang(40.9f, 14.6f, -90, 1.2f, 1.5f, t => Props.NoticeBoard(_k, t));
             Hang(19.1f, 8.9f, 90, 0.3f, 0f, t => { }); Hang(6.4f, 16.6f, 0, 0.3f, 0f, t => Props.Extinguisher(_k, t)); Hang(53.6f, 16.6f, 0, 0.3f, 0f, t => Props.Extinguisher(_k, t));
             if (!_k.Visuals) return;
             // Gaten in het stucwerk, verdeeld over de dichte muren (niet op tegels of buiten)
