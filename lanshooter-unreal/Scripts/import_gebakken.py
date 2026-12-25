@@ -35,9 +35,14 @@ def importeer(bestand, map_):
     return list(t.imported_object_paths)
 
 
+vers = set()    # texturen die deze keer al ingelezen zijn
+
+
 def textuur(naam, bestand):
+    """Leest een textuur in; een bestaande wordt een keer per run vervangen, zodat een nieuwe lichtkaart ook echt aankomt."""
     pad = BASIS + "/Texturen/" + naam
-    if not assets.does_asset_exist(pad):
+    if naam not in vers:
+        vers.add(naam)
         importeer(os.path.join(SRC, "Texturen", bestand), BASIS + "/Texturen")
     t = assets.load_asset(pad)
     if not t:
@@ -145,7 +150,7 @@ def hoofdmateriaal(opties, wit, vlak, pano):
     if "SPIEGEL" in opties:
         inv.append(("Spiegel", knoop(unreal.MaterialExpressionTextureObjectParameter, parameter_name="Spiegel", texture=pano, sampler_type=T.SAMPLERTYPE_LINEAR_COLOR), ""))
         if "GLAD" in opties:
-            inv.append(("Glad", plaatje("Glad", assets.load_asset(BASIS + "/Texturen/paint_m"), T.SAMPLERTYPE_MASKS), "R"))
+            inv.append(("Glad", plaatje("Glad", textuur("paint_m", "paint_m.png"), T.SAMPLERTYPE_MASKS), "R"))
         else:
             inv.append(("Glad", knoop(unreal.MaterialExpressionConstant, r=1.0), ""))
 

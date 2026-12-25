@@ -49,6 +49,7 @@ for n, d in namen.items():
         for e in ('.jpg', '.png'):
             p = f"{proj}/maps/common/foto/{d['tex']}{suf}{e}"
             if os.path.exists(p): shutil.copy(p, uit + '/Texturen/'); tex[d['tex'] + suf] = d['tex'] + suf + e
+shutil.copy(f'{proj}/maps/common/foto/paint_m.png', uit + '/Texturen/')    # hoofdmateriaal gebruikt deze altijd
 for n in [mid + '_licht'] + [f'{mid}_spiegel_{p}' for p in info['panos']]:
     shutil.copy(f'{proj}/maps/baked/{n}.png', uit + '/Texturen/'); tex[n] = n + '.png'
 json.dump(dict(id=mid, materialen=namen, meshes=lijst, botsing=dozen, texturen=tex), open(f'{uit}/{mid}.json', 'w'))
