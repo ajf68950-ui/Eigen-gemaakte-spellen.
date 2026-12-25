@@ -554,6 +554,19 @@ namespace FF
             return null;
         }
 
+        /// <summary>Vlaggenroof: achter de drager van je eigen vlag aan. Anders houden beide teams elkaars
+        /// vlag vast en scoort niemand. Een op de vier blijft voor de andere vlag gaan als die er nog staat.</summary>
+        bool Hunts(SPlayer b)
+        {
+            if (Modes.Current != Modes.Flag) return false;
+            var own = _goals.FirstOrDefault(g => g.Team == b.Team);
+            var other = _goals.FirstOrDefault(g => g.Team != b.Team);
+            return own != null && other != null && own.State == GoalState.Moving && other.Who != b.Id
+                && (b.Id % 4 != 1 || other.State == GoalState.Moving);
+        }
+
+        bool NearOwnFlag(SPlayer b) => Vector3.Distance(b.Pos, _goals.First(g => g.Team == b.Team).Pos) < 15f;
+
         Vector3 Wander(SPlayer b)
         {
             Vector3 Around(Vector3 p, float r)
@@ -576,6 +589,7 @@ namespace FF
                     return p;
                 }
                 case Modes.Flag when _goals.Count == 2:
+                    if (Hunts(b)) return _goals.First(g => g.Team == b.Team).Pos;
                     if (b.Id % 4 == 0) return Around(_bases[b.Team].pos, 8f);     // één op de vier bewaakt
                     var flag = _goals.First(g => g.Team != b.Team);
                     return flag.State == GoalState.Moving ? Around(flag.Pos, 5f) : flag.Pos;
@@ -607,6 +621,9 @@ namespace FF
                 if (br.Busy && !go.HasValue) br.NextRoute = 0;
                 br.Busy = go.HasValue;
                 if (go.HasValue && (now >= br.NextRoute || (go.Value - br.Target).sqrMagnitude > 1f)) SetRoute(b, go.Value, now + 6f);
+                bool hunt = Hunts(b);
+                if (hunt != br.Hunt || (hunt && Vector3.Distance(_goals.First(g => g.Team == b.Team).Pos, br.Target) > 4f)) br.NextRoute = 0;   // de drager loopt door: route bijstellen
+                br.Hunt = hunt;
             }
             if (!br.Busy && now >= br.NextRoute) SetRoute(b, Wander(b), now + 25f);
             while (br.PathAt < br.Path.Count)

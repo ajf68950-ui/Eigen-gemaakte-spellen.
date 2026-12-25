@@ -841,8 +841,9 @@ func _think(id: int, t: float, delta: float) -> void:
 	var speed := 0.84
 	var enemy: int = br.enemy if _alive(br.enemy) else 0
 	# In Vlaggenroof rent de helft van een team recht op de vlag af, en wie hem heeft
-	# recht naar huis. Ze kijken dan vooruit en schieten niet.
-	var run: bool = mode == R.FLAG and route != Vector3.ZERO and (br.busy or posmod(id, 4) in [1, 2])
+	# recht naar huis. Ze kijken dan vooruit en schieten niet,
+	# tot ze vlak bij de drager van hun eigen vlag zijn.
+	var run: bool = mode == R.FLAG and route != Vector3.ZERO and (br.busy or (posmod(id, 4) in [1, 2] and not (_hunts(id) and pos.distance_to(goals[_team(id)].pos) < 15.0)))
 	if run:
 		enemy = 0
 		speed = 1.0
@@ -965,6 +966,16 @@ func _around(p: Vector3, r: float) -> Vector3:
 	return nav.nodes[n] if n >= 0 else p
 
 
+## Vlaggenroof: achter de drager van je eigen vlag aan. Anders houden beide teams elkaars
+## vlag vast en scoort niemand. Een op de vier blijft voor de andere vlag gaan als die er nog staat.
+func _hunts(id: int) -> bool:
+	if mode != R.FLAG or goals.size() != 2:
+		return false
+	var own: Goal = goals[_team(id)]
+	var other: Goal = goals[1 - _team(id)]
+	return own.state == State.MOVING and other.who != id and (posmod(id, 4) != 1 or other.state == State.MOVING)
+
+
 func _wander(id: int) -> Vector3:
 	var pos := _pos(id)
 	var team := _team(id)
@@ -977,6 +988,8 @@ func _wander(id: int) -> Vector3:
 				at = q
 		return at
 	if mode == R.FLAG:
+		if _hunts(id):
+			return goals[team].pos
 		if posmod(id, 4) == 0:
 			return _around(bases[team], 8.0)     # één op de vier bewaakt
 		var flag: Goal = goals[1 - team]
@@ -1010,6 +1023,10 @@ func _route(id: int, br: Dictionary, t: float) -> Vector3:
 		br.busy = go != Vector3.INF
 		if br.busy and (t >= float(br.until) or go.distance_to(br.target) > 1.0):
 			_set_route(id, br, go, t + 6.0)
+		var hunt := _hunts(id)
+		if hunt != br.get("hunt", false) or (hunt and goals[_team(id)].pos.distance_to(br.target) > 4.0):
+			br.until = 0.0       # de drager loopt door: route bijstellen
+		br.hunt = hunt
 	if not br.busy and t >= float(br.until):
 		_set_route(id, br, _wander(id), t + 25.0)
 	while br.at < br.path.size():

@@ -25,6 +25,7 @@ struct FFGoalBrain
 	double Until = 0.0, NextUrgent = 0.0, NextLook = 0.0, Since = -1.0, NextStrafe = 0.0, NextShot = 0.0;
 	float Strafe = 0.f, Stuck = 0.f;
 	bool bBusy = false;                      // onderweg voor het doel zelf
+	bool bHunt = false;                      // achter de drager van de eigen vlag aan
 };
 
 /**
@@ -98,6 +99,7 @@ private:
 	FVector Route(AFFCharacter* Me, FFGoalBrain& B, double Now);
 	void SetRoute(const AFFCharacter* Me, FFGoalBrain& B, const FVector& To, double Until);
 	bool Urgent(const AFFCharacter* Me, FVector& Out) const;
+	bool Hunts(const AFFCharacter* Me) const;
 	FVector Wander(const AFFCharacter* Me) const;
 	FVector Around(const FVector& P, float R) const;
 

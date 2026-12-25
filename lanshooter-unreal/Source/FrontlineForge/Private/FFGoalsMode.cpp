@@ -821,9 +821,10 @@ void AFFGoalsMode::Think(AController* C, AFFCharacter* Me, double Now, float Dt)
 
 	const FVector Way = Route(Me, B, Now);
 	// In Vlaggenroof rent de helft van een team recht op de vlag af, en wie hem heeft
-	// recht naar huis. Ze kijken dan vooruit en schieten niet.
-	const int32 Role = Me->GetPlayerState() ? Me->GetPlayerState()->GetPlayerId() % 4 : 0;
-	const bool bRun = Is(FFGoals::Flag) && !Way.IsNearlyZero() && (B.bBusy || Role == 1 || Role == 2);
+	// recht naar huis. Ze kijken dan vooruit en schieten niet,
+	// tot ze vlak bij de drager van hun eigen vlag zijn.
+	const int32 BotRole = Me->GetPlayerState() ? Me->GetPlayerState()->GetPlayerId() % 4 : 0;
+	const bool bRun = Is(FFGoals::Flag) && !Way.IsNearlyZero() && (B.bBusy || ((BotRole == 1 || BotRole == 2) && !(Hunts(Me) && FVector::Dist(Pos, Goals[Team - 1]->Pos) < 1500.0)));
 	if (bRun) Foe = nullptr;
 	Me->bSprinting = bRun;
 	FVector Move = Way;
@@ -922,6 +923,17 @@ FVector AFFGoalsMode::Around(const FVector& P, float R) const
 	return N >= 0 ? Grid->Nodes[N] : P;
 }
 
+/** Vlaggenroof: achter de drager van je eigen vlag aan. Anders houden beide teams elkaars
+ *  vlag vast en scoort niemand. Een op de vier blijft voor de andere vlag gaan als die er nog staat. */
+bool AFFGoalsMode::Hunts(const AFFCharacter* Me) const
+{
+	const AFFPlayerState* PS = Me->GetPlayerState<AFFPlayerState>();
+	if (!Is(FFGoals::Flag) || Goals.Num() != 2 || !PS || PS->Team == 0) return false;
+	const AFFGoal* Own = Goals[PS->Team - 1];
+	const AFFGoal* Other = Goals[2 - PS->Team];
+	return Own->GetState() == EFFGoalState::Moving && Other->Who != PS && (PS->GetPlayerId() % 4 != 1 || Other->GetState() == EFFGoalState::Moving);
+}
+
 FVector AFFGoalsMode::Wander(const AFFCharacter* Me) const
 {
 	const FVector Pos = Me->GetFeet();
@@ -939,6 +951,7 @@ FVector AFFGoalsMode::Wander(const AFFCharacter* Me) const
 	}
 	if (Is(FFGoals::Flag) && Goals.Num() == 2)
 	{
+		if (Hunts(Me)) return Goals[Team - 1]->Pos;
 		if (Me->GetPlayerState() && Me->GetPlayerState()->GetPlayerId() % 4 == 0) return Around(Bases[Team - 1].Pos, 800.f);   // een op de vier bewaakt
 		const AFFGoal* Other = Goals[2 - Team];
 		return Other->GetState() == EFFGoalState::Moving ? Around(Other->Pos, 500.f) : FVector(Other->Pos);
@@ -976,6 +989,9 @@ FVector AFFGoalsMode::Route(AFFCharacter* Me, FFGoalBrain& B, double Now)
 		if (B.bBusy && !bGo) B.Until = 0.0;
 		B.bBusy = bGo;
 		if (bGo && (Now >= B.Until || FVector::Dist(To, B.Target) > 100.0)) SetRoute(Me, B, To, Now + 6.0);
+		const bool bHunt = Hunts(Me);
+		if (bHunt != B.bHunt || (bHunt && FVector::Dist(Goals[TeamOf(Me) - 1]->Pos, B.Target) > 400.0)) B.Until = 0.0;   // de drager loopt door: route bijstellen
+		B.bHunt = bHunt;
 	}
 	if (!B.bBusy && Now >= B.Until) SetRoute(Me, B, Wander(Me), Now + 25.0);
 	while (B.At < B.Path.Num())

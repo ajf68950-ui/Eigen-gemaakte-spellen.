@@ -43,7 +43,7 @@ namespace FF
         {
             public Vector3 Target; public float NextThink, NextShot, SeenSince = -1; public ulong Enemy; public float Strafe;
             // Looproute (alle modi)
-            public float NextRoute; public bool Busy;
+            public float NextRoute; public bool Busy, Hunt;
             public float NextLook, LastSeen, NextStrafe; public bool Visible; public int PathAt, Seq; public Vector3 Push;
             public readonly List<Vector3> Path = new List<Vector3>();
         }
@@ -683,8 +683,9 @@ namespace FF
                 var route = BotRoute(b, now, out bool urgent);
                 Vector3 move = Vector3.zero;
                 // In Vlaggenroof rent de helft van een team recht op de vlag af, en wie hem heeft
-                // recht naar huis. Ze kijken dan vooruit en schieten niet.
-                bool run = Modes.Current == Modes.Flag && route != Vector3.zero && (urgent || b.Id % 4 == 1 || b.Id % 4 == 2);
+                // recht naar huis. Ze kijken dan vooruit en schieten niet,
+                // tot ze vlak bij de drager van hun eigen vlag zijn.
+                bool run = Modes.Current == Modes.Flag && route != Vector3.zero && (urgent || (b.Id % 4 is 1 or 2 && !(Hunts(b) && NearOwnFlag(b))));
                 if (enemy != null && !run)
                 {
                     var to = EyePos(enemy) - eye;
