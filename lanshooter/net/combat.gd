@@ -97,6 +97,8 @@ func request_team(team: int) -> void:
 			team = old   # al in een team: blijven
 	if team < game.SPECTATOR or team > 1:
 		return
+	if team >= 0 and team != old and _team_count(team) >= Network.MAX_PER_TEAM and game.goals.sv:
+		game.goals.sv.make_room(team)
 	if team >= 0 and team != old and _team_count(team) >= Network.MAX_PER_TEAM:
 		team_answer.rpc_id(id, false, team, "%s is vol (%d/%d)" % [
 			game.team_names[team], Network.MAX_PER_TEAM, Network.MAX_PER_TEAM])
@@ -124,7 +126,8 @@ func request_loadout(weapon: String) -> void:
 		var st: Dictionary = _sv.get(id, {})
 		if st.get("respawn_at", 0.0) > now():
 			return   # nog dood: _server_tick spawnt straks met het nieuwe wapen
-		_server_spawn(id)
+		if game.goals.may_spawn(id):
+			_server_spawn(id)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -166,7 +169,12 @@ func _server_spawn(id: int) -> void:
 	for peer in game.ready_peers:
 		game.spawn_remote.rpc_id(peer, id, info.name, info.team, pos)
 		spawned.rpc_id(peer, id, weapon, health[id])
-	ammo_state.rpc_id(id, int(_sv[id].mag), int(_sv[id].reserve), 0.0)
+	_tell_ammo(id, 0.0)
+
+
+func _tell_ammo(id: int, reload_time: float) -> void:
+	if game.ready_peers.has(id):   # bots hebben geen scherm
+		ammo_state.rpc_id(id, int(_sv[id].mag), int(_sv[id].reserve), reload_time)
 
 
 func _server_tick() -> void:
@@ -184,16 +192,20 @@ func _server_tick() -> void:
 			_finish_reload(id)
 		if st.respawn_at > 0.0 and t >= st.respawn_at and game.infos.has(id):
 			st.respawn_at = 0.0
-			if game.infos[id].team >= 0 and not game.players.has(id):
+			if game.infos[id].team >= 0 and not game.players.has(id) and game.goals.may_spawn(id):
 				_server_spawn(id)
 
 
 ## Client -> server: schot. seq is alleen voor de client (geluid/tracer).
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func fire(yaw: float, pitch: float, aim: bool) -> void:
-	if not Network.is_server:
+	if Network.is_server:
+		_server_fire(multiplayer.get_remote_sender_id(), yaw, pitch, aim)
+
+
+func _server_fire(id: int, yaw: float, pitch: float, aim: bool) -> void:
+	if game.goals.frozen():
 		return
-	var id := multiplayer.get_remote_sender_id()
 	var p = game.players.get(id)
 	var st: Dictionary = _sv.get(id, {})
 	if p == null or st.is_empty():
@@ -256,7 +268,7 @@ func fire(yaw: float, pitch: float, aim: bool) -> void:
 			shot_fx.rpc_id(peer, id, best_point, best_id != 0)
 	if best_id != 0:
 		_apply_hit(id, best_id, st.weapon, best_d, best_head)
-	ammo_state.rpc_id(id, int(st.mag), int(st.reserve), 0.0)
+	_tell_ammo(id, 0.0)
 	if int(st.mag) == 0:
 		_start_reload(id)
 
@@ -275,7 +287,7 @@ func _start_reload(id: int) -> void:
 	if int(st.mag) >= int(d.mag) or int(st.reserve) <= 0:
 		return
 	st.reload_end = now() + float(d.reload)
-	ammo_state.rpc_id(id, int(st.mag), int(st.reserve), float(d.reload))
+	_tell_ammo(id, float(d.reload))
 
 
 func _finish_reload(id: int) -> void:
@@ -286,7 +298,7 @@ func _finish_reload(id: int) -> void:
 	st.mag = int(st.mag) + take
 	st.reserve = int(st.reserve) - take
 	if game.players.has(id):
-		ammo_state.rpc_id(id, int(st.mag), int(st.reserve), 0.0)
+		_tell_ammo(id, 0.0)
 
 
 func _apply_hit(shooter: int, victim: int, weapon: String, dist: float, head: bool) -> void:
@@ -304,7 +316,8 @@ func _apply_hit(shooter: int, victim: int, weapon: String, dist: float, head: bo
 	var dead: bool = health[victim] <= 0
 	if head:
 		stats[shooter].headshots += 1
-	hit_confirm.rpc_id(shooter, victim, dmg, head, dead)
+	if game.ready_peers.has(shooter):
+		hit_confirm.rpc_id(shooter, victim, dmg, head, dead)
 	var from_pos: Vector3 = game.players[shooter].global_position
 	for peer in game.ready_peers:
 		set_health.rpc_id(peer, victim, health[victim], shooter, from_pos)
@@ -324,8 +337,10 @@ func _kill(victim: int, killer: int, weapon: String, head: bool) -> void:
 	_sv[victim].reload_end = 0.0
 	game._remove_player(victim)
 	_history.erase(victim)
+	if game.goals.sv:
+		game.goals.sv.on_death(victim)
 	for peer in game.ready_peers:
-		died.rpc_id(peer, victim, killer, weapon, head, RESPAWN_TIME)
+		died.rpc_id(peer, victim, killer, weapon, head, 0.0 if game.goals.mode == GoalRules.LAST_TEAM else RESPAWN_TIME)
 
 
 ## Lijf weghalen zonder death (teamwissel, naar spectator).
@@ -354,6 +369,8 @@ func _ensure_stats(id: int) -> void:
 ## Hoe ver terug in de tijd de schutter de anderen zag: interpolatie-
 ## vertraging + ping + halve snapshot-tijd. GOK, prima voor LAN.
 func _rewind_time(id: int) -> float:
+	if id < 0:
+		return 0.0   # bots zien iedereen zonder vertraging
 	var rtt := 0.0
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if enet:
@@ -530,7 +547,7 @@ func is_alive() -> bool:
 func _client_tick(delta: float) -> void:
 	if game.overdrive.on:
 		return   # net/overdrive.gd regelt schieten en wapens
-	if not is_alive():
+	if not is_alive() or game.goals.frozen():
 		return
 	var d := Weapons.get_def(my_weapon)
 	var trigger := false

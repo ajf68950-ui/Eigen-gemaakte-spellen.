@@ -30,6 +30,7 @@ var infos := {}         # peer_id -> {"name": String, "team": int}  (team -1 = s
 var ready_peers := {}   # server: peers die de wereld geladen hebben
 
 var overdrive: Node
+var goals: Node           # net/goals.gd: Redding, Vlaggenroof, Zones en Laatste Team
 var _tick := 0
 var _snap_timer := 0.0
 var _status_timer := 0.0
@@ -63,6 +64,9 @@ func _ready() -> void:
 	overdrive = preload("res://net/overdrive.gd").new()
 	overdrive.name = "Overdrive"
 	add_child(overdrive)
+	goals = preload("res://net/goals.gd").new()
+	goals.name = "Goals"
+	add_child(goals)
 	if Network.is_server:
 		var args := Network.parse_args()
 		_load_map(str(Network.setting(args, "map", "LANSHOOTER_MAP", GameConfig.DEFAULT_MAP)))
@@ -119,6 +123,7 @@ func client_ready(pname: String, _spectator: bool) -> void:
 	set_map.rpc_id(id, map_id)   # eerst de map, daarna pas spelers
 	set_team_names.rpc_id(id, team_names)
 	overdrive.greet(id)
+	goals.greet(id)
 	stance.greet(id)
 
 	# Nieuwe peer krijgt eerst iedereen die er al is.
@@ -342,7 +347,7 @@ func _client_tick(delta: float) -> void:
 	local_player.in_jump = jump
 	local_player.yaw = _yaw
 	local_player.pitch = _pitch
-	if overdrive.on and overdrive.pause_until > 0.0:
+	if (overdrive.on and overdrive.pause_until > 0.0) or goals.frozen():
 		local_player.in_move = Vector2.ZERO   # eindstand in beeld
 		local_player.in_jump = false
 	local_player.simulate(delta)   # voorspelling, zodat het direct voelt
@@ -435,7 +440,7 @@ func _setup_client_view() -> void:
 func _update_hud() -> void:
 	if _hud == null:
 		return
-	_hud.visible = not overdrive.on   # Overdrive heeft een eigen scherm
+	_hud.visible = not overdrive.on and not goals.on   # die hebben een eigen scherm
 	_hud.text = "%s | %s | spelers: %d | ping: %d ms\nKlik = muis vast, Esc = los" % [
 		Network.player_name, _team_label(my_team), players.size(), Network.get_ping_ms()]
 	if local_player and stance.active:

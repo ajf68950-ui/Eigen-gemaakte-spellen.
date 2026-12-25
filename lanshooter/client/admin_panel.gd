@@ -101,7 +101,11 @@ func _show_admin() -> void:
 	_unlocked = true
 	_clear("Admin")
 	_text("Je bent ingelogd als admin.")
-	var start := _btn(_panel_box, "Server starten op deze pc (poort %d)" % GameConfig.DEFAULT_PORT, _start_local_server)
+	var pick := _row()
+	var mode := _options(pick, GoalRules.MODES, GoalRules.TEAM)
+	var map := _options(pick, GameConfig.MAPS, GameConfig.DEFAULT_MAP)
+	var start := _btn(_panel_box, "Server starten op deze pc (poort %d)" % GameConfig.DEFAULT_PORT,
+		func() -> void: _start_local_server(mode.get_selected_metadata(), map.get_selected_metadata()))
 	start.tooltip_text = "Start een dedicated server op de achtergrond. Anderen verbinden via Multiplayer met het IP van deze pc."
 	_btn(_panel_box, "Admin-wachtwoord wijzigen", _show_create)
 	_btn(_panel_box, "Instellingenmap openen", func() -> void:
@@ -131,13 +135,13 @@ func _try_set(pw1: String, pw2: String) -> void:
 		_status.text = "Wachtwoord opgeslagen."
 
 
-func _start_local_server() -> void:
+func _start_local_server(mode: String, map: String) -> void:
 	if not _unlocked:
 		return
 	var args := PackedStringArray()
 	if OS.has_feature("editor"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
-	args.append_array(["--headless", "--", "--server"])
+	args.append_array(["--headless", "--", "--server", "--mode=" + mode, "--map=" + map])
 	var pid := OS.create_process(OS.get_executable_path(), args)
 	if pid > 0:
 		_status.text = "Server gestart (proces %d) op poort %d. Sluit hem af via Taakbeheer of 'Start server.bat'." % [pid, GameConfig.DEFAULT_PORT]
@@ -198,6 +202,20 @@ func _row() -> HBoxContainer:
 	r.add_theme_constant_override("separation", 8)
 	_panel_box.add_child(r)
 	return r
+
+
+## Keuzelijst uit een Dictionary met id -> {"name"}.
+func _options(parent: Control, from: Dictionary, selected: String) -> OptionButton:
+	var o := OptionButton.new()
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	o.custom_minimum_size.y = 42
+	for id in from:
+		o.add_item(from[id].name)
+		o.set_item_metadata(-1, id)
+		if id == selected:
+			o.select(o.item_count - 1)
+	parent.add_child(o)
+	return o
 
 
 func _btn(parent: Control, text: String, cb: Callable) -> Button:

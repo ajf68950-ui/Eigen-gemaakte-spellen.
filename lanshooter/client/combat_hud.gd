@@ -89,7 +89,11 @@ func _draw_hud() -> void:
 	if c.game.overdrive.on:
 		_draw_overdrive(size, mid)
 		return
+	if c.game.goals.frozen():
+		return   # eindstand in beeld
 	if c.dead_until > 0.0:
+		if c.game.goals.mode == GoalRules.LAST_TEAM and t > c.dead_until + 3.0:
+			return   # één leven per ronde: verder rondkijken
 		_draw_dead(size, maxf(c.dead_until - t, 0.0))
 		return
 	if not c.is_alive():
@@ -142,7 +146,7 @@ func _draw_hud() -> void:
 	elif c.mag <= int(d.mag) / 4:
 		_root.draw_string(_font, mid + Vector2(-70, 56), "HERLAAD  [R]", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.75))
 
-	_root.draw_string(_font, Vector2(size.x - 300, size.y - 100), "M = team/wapen   R = herladen   RMB = richten",
+	_root.draw_string(_font, Vector2(size.x - (360 if c.game.goals.on else 300), size.y - 100), "M = team/wapen   R = herladen   RMB = richten" + ("   Tab = stand" if c.game.goals.on else ""),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.4))
 
 
@@ -223,5 +227,7 @@ func _draw_dead(size: Vector2, left: float) -> void:
 	var w := _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
 	_root.draw_string(_font, Vector2(mid.x - w / 2, mid.y - 30), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(1, 0.4, 0.35))
 	var sub := "door %s  —  terug over %d s   (M = ander wapen/team)" % [combat.killed_by, ceili(left)]
+	if combat.game.goals.mode == GoalRules.LAST_TEAM:
+		sub = "door %s" % combat.killed_by
 	var w2 := _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	_root.draw_string(_font, Vector2(mid.x - w2 / 2, mid.y + 6), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiTheme.TEXT)

@@ -123,9 +123,10 @@ func _on_play_pressed() -> void:
 		var t := _map_button(list, "Testmap", GameConfig.TESTMAP_SCENE)
 		if first == null:
 			first = t
-	for id in maps:
-		var od := _map_button(list, "Overdrive tegen bots: %s" % str(maps[id].get("name", id)), "")
-		od.pressed.connect(_start_overdrive.bind(str(id), od))
+	var bots := _map_button(list, "Tegen bots: kies een modus", "")
+	bots.pressed.connect(func() -> void:
+		list.queue_free()
+		_choose_mode())
 	var back := _map_button(list, "Terug", "")
 	back.pressed.connect(func() -> void:
 		list.queue_free()
@@ -134,21 +135,70 @@ func _on_play_pressed() -> void:
 	(first if first else back).grab_focus()
 
 
-## Overdrive tegen bots op deze pc: start een eigen server op de achtergrond
-## (stopt vanzelf als je weggaat) en doe daar meteen aan mee.
-func _start_overdrive(map: String, button: Button) -> void:
+## Tegen bots: eerst een modus, dan een map.
+func _choose_mode() -> void:
+	var list := _choice_list("Kies een modus", _on_play_pressed)
+	for id in GoalRules.MODES:
+		if id == GoalRules.TEAM:
+			continue
+		var b := _map_button(list, GoalRules.MODES[id].name, "")
+		b.tooltip_text = GoalRules.MODES[id].info
+		b.pressed.connect(func() -> void:
+			list.queue_free()
+			_choose_bot_map(id))
+	_finish_list(list)
+
+
+func _choose_bot_map(mode: String) -> void:
+	var list := _choice_list("%s: kies een map" % GoalRules.MODES[mode].name, _choose_mode)
+	var info := Label.new()
+	info.text = GoalRules.MODES[mode].info
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size.x = 420
+	info.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	list.add_child(info)
+	for id in GameConfig.MAPS:
+		var b := _map_button(list, str(GameConfig.MAPS[id].get("name", id)), "")
+		b.pressed.connect(_start_with_bots.bind(mode, str(id), b))
+	_finish_list(list)
+
+
+func _choice_list(title: String, go_back: Callable) -> VBoxContainer:
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 10)
+	list.set_meta("back", go_back)
+	%Buttons.get_parent().add_child(list)
+	var header := Label.new()
+	header.text = title
+	header.add_theme_color_override("font_color", UiTheme.ACCENT)
+	header.add_theme_font_size_override("font_size", 24)
+	list.add_child(header)
+	return list
+
+
+func _finish_list(list: VBoxContainer) -> void:
+	var back := _map_button(list, "Terug", "")
+	back.pressed.connect(func() -> void:
+		list.queue_free()
+		(list.get_meta("back") as Callable).call())
+	(list.find_children("*", "Button", false, false)[0] as Button).grab_focus()
+
+
+## Tegen bots op deze pc: start een eigen server op de achtergrond (stopt
+## vanzelf als je weggaat) en doe daar meteen aan mee.
+func _start_with_bots(mode: String, map: String, button: Button) -> void:
 	var port := 8840 + randi() % 100   # niet 8832: daar kan al een server draaien
 	var args := PackedStringArray()
 	if OS.has_feature("editor"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
-	args.append_array(["--headless", "--", "--server", "--local", "--mode=overdrive",
-		"--bots=7", "--map=" + map, "--port=%d" % port])
+	args.append_array(["--headless", "--", "--server", "--local", "--mode=" + mode,
+		"--bots=%d" % (7 if mode == "overdrive" else 11), "--map=" + map, "--port=%d" % port])
 	if OS.create_process(OS.get_executable_path(), args) <= 0:
 		button.text = "Starten is mislukt"
 		return
 	for b in button.get_parent().find_children("*", "Button", false, false):
 		(b as Button).disabled = true
-	button.text = "Overdrive wordt gestart..."
+	button.text = "%s wordt gestart..." % GoalRules.MODES[mode].name
 	Network.player_name = str(GameConfig.get_value("player", "name"))
 	Network.want_spectator = false
 	Network.wanted_team_name = ""
