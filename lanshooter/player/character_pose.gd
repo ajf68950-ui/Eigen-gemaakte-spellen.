@@ -98,3 +98,34 @@ static func _reach(model: CharacterModel, arm: Node3D, elbow: Node3D, target: Ve
 	var lower := Basis(Quaternion(Vector3.DOWN, (dir * d - joint).normalized()))
 	arm.basis = model._torso.basis.orthonormalized().inverse() * upper
 	elbow.basis = upper.inverse() * lower
+
+
+## Mensen zonder wapen, na apply(): zitten (sit 0 tot 1) en met een arm zwaaien.
+static func unarmed(model: CharacterModel, sit: float, low: float, waving: bool, t: float) -> void:
+	if model._rig == null:
+		return
+	var lying := clampf(low - 1.0, 0.0, 1.0)
+	if sit > 0.0:
+		var hip := Vector3(0, lerpf(HIP, 0.13, sit), 0.05 * sit)
+		model._torso.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(6.0) * sit), hip) * Transform3D(Basis(), Vector3(0, -HIP, 0))
+		model._head.basis = Basis(Vector3.RIGHT, deg_to_rad(6.0 if waving else -14.0) * sit)
+		# Links gestrekt over de vloer, rechts met opgetrokken knie
+		for side: float in [-1.0, 1.0]:
+			var leg: Node3D = model._leg_l if side < 0.0 else model._leg_r
+			var knee: Node3D = model._knee_l if side < 0.0 else model._knee_r
+			var thigh := deg_to_rad(86.0 if side < 0.0 else 128.0)
+			var bend := deg_to_rad(-4.0 if side < 0.0 else -96.0)
+			leg.transform = Transform3D(Basis(Vector3.UP, -side * deg_to_rad(8.0) * sit) * Basis(Vector3.RIGHT, lerpf(leg.rotation.x, thigh, sit)),
+				hip + Vector3(side * model.hip_width, 0, 0))
+			knee.basis = Basis(Vector3.RIGHT, lerpf(knee.rotation.x, bend, sit))
+	var rest := maxf(sit, clampf(low, 0.0, 1.0)) * (1.0 - lying)
+	for arm: Node3D in [model._arm_l, model._arm_r]:
+		arm.rotation.x = lerpf(arm.rotation.x, deg_to_rad(38.0), rest)
+	for elbow: Node3D in [model._elbow_l, model._elbow_r]:
+		elbow.rotation.x = lerpf(elbow.rotation.x, deg_to_rad(40.0), rest)
+	model._arm_r.rotation.z = 0.07
+	model._elbow_r.rotation.z = 0.0
+	if waving and lying < 0.5:
+		var wave := sin(t * 9.0) * deg_to_rad(18.0)
+		model._arm_r.rotation = Vector3(deg_to_rad(158.0), 0, deg_to_rad(12.0) + wave * 0.5)
+		model._elbow_r.rotation = Vector3(deg_to_rad(12.0), 0, wave)

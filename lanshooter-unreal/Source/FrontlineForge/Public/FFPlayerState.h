@@ -24,6 +24,8 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly) int32 Headshots = 0;
 	UPROPERTY(Replicated, BlueprintReadOnly) int32 DamageDealt = 0;
 	UPROPERTY(Replicated, BlueprintReadOnly) int32 DamageTaken = 0;
+	/** Geredde mensen, gescoorde vlaggen, veroverde zones of overleefde rondes. */
+	UPROPERTY(Replicated, BlueprintReadOnly) int32 Goals = 0;
 
 	UFUNCTION()
 	void OnRep_Look();

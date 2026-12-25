@@ -18,6 +18,15 @@ public:
 	virtual void DrawHUD() override;
 
 private:
+	// Redding, Vlaggenroof, Zones en Laatste Team (FFGoalHUD.cpp)
+	void DrawGoals(class AFFPlayerController* PC, class AFFGoalState* GS);
+	void DrawRescue(class AFFPlayerController* PC, class AFFGoalState* GS, uint8 Mine);
+	void DrawFlags(class AFFPlayerController* PC, class AFFGoalState* GS, uint8 Mine);
+	void DrawZones(class AFFPlayerController* PC, class AFFGoalState* GS);
+	void DrawLastTeam(class AFFGoalState* GS);
+	void Pointer(class AFFPlayerController* PC, const FVector& World, const FString& Title, const FLinearColor& Color);
+	void Bar(const FString& Text, float Part);
+	void Task(const FString& Text);
 	// Overdrive (FFOverdriveHUD.cpp)
 	void DrawOverdrive(class AFFPlayerController* PC, class AFFOverdriveState* GS);
 	void DrawArenaStatus(class AFFCharacter* C);

@@ -83,6 +83,26 @@ namespace FF
         public static AudioClip LeadTaken => Notes("leadtaken", 0.1f, 0.3f, 523, 784);
         public static AudioClip LeadLost => Notes("leadlost", 0.12f, 0.3f, 440, 311);
 
+        // ------------------------------------------------------------ Redding
+        /// <summary>Roep om hulp (twee lettergrepen, drie stemmen): keelklank met een klinker eroverheen.</summary>
+        public static AudioClip Help(int voice)
+        {
+            float pitch = new[] { 175f, 235f, 130f }[voice % 3];
+            return Make("help" + voice % 3, 0.95f, (t, n) =>
+            {
+                float u = t < 0.42f ? t / 0.42f : (t - 0.42f) / 0.53f;                   // plek in deze lettergreep
+                float env = Mathf.Clamp01(u * 12f) * Mathf.Clamp01((1f - u) * 5f);
+                float hz = pitch * (t < 0.42f ? 1.1f + 0.15f * u : 1.3f - 0.35f * u);
+                float v = 0;
+                for (int k = 1; k <= 9; k++)                                             // boventonen, sterkst rond 700 en 1200 Hz
+                {
+                    float f = hz * k, a = Mathf.Exp(-Mathf.Pow((f - 700f) / 260f, 2f)) + 0.6f * Mathf.Exp(-Mathf.Pow((f - 1200f) / 300f, 2f)) + 0.25f / k;
+                    v += Mathf.Sin(t * 2f * Mathf.PI * hz * k) * a;
+                }
+                return (v * 0.28f + n * 0.03f) * env;
+            });
+        }
+
         public static void Play(AudioClip clip, Vector3 pos, float volume = 1f, float pitch = 1f, bool is2D = false)
         {
             if (clip == null) return;

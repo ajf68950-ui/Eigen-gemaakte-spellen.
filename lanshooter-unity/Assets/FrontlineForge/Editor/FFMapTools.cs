@@ -118,6 +118,21 @@ namespace FF.EditorTools
                 bots.SetParent(markers, false);
                 int b = 1;
                 foreach (var p in map.BotPoints) Marker(bots, "Botpunt " + b++, MapMarker.Kind.BotPoint, p, 0f);
+                if (map.Survivors.Count > 0 || map.RescueZones.Count > 0)
+                {
+                    var found = new GameObject("Vermisten en ophaalpunten").transform;
+                    found.SetParent(markers, false);
+                    int v = 1, o = 1;
+                    foreach (var s in map.Survivors) Marker(found, "Vermiste " + v++, MapMarker.Kind.Survivor, s.pos, s.yaw, s.pose);
+                    foreach (var r in map.RescueZones)
+                        Marker(found, "Ophaalpunt Team " + o, MapMarker.Kind.Rescue, r.pos, 0f, r.radius.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";" + o++);
+                }
+                if (map.Zones.Count > 0)
+                {
+                    var zones = new GameObject("Zones").transform;
+                    zones.SetParent(markers, false);
+                    foreach (var z in map.Zones) Marker(zones, "Zone " + z.name, MapMarker.Kind.Zone, z.pos, 0f, z.name);
+                }
 
                 EditorUtility.DisplayProgressBar("Frontline Forge", "Meshes en materialen bewaren...", 0.5f);
                 string dir = DataDir + "/" + id;
@@ -142,13 +157,15 @@ namespace FF.EditorTools
             return prefabPath;
         }
 
-        static void Marker(Transform parent, string name, MapMarker.Kind kind, Vector3 pos, float yaw)
+        static void Marker(Transform parent, string name, MapMarker.Kind kind, Vector3 pos, float yaw, string item = "")
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            go.AddComponent<MapMarker>().Type = kind;
+            var m = go.AddComponent<MapMarker>();
+            m.Type = kind;
+            m.Item = item;
         }
 
         static void SaveMeshes(GameObject root, string path)

@@ -5,24 +5,90 @@ namespace FF
     /// <summary>
     /// Spelmodi. "team" = Team Deathmatch zoals altijd. "overdrive" = ieder voor
     /// zich, supersnel, met oppakbare wapens, health, armor en powerups.
+    /// Teammodi met een doel: "redding", "vlag", "zones" en "laatste" (zie ServerGoals.cs).
     /// Current wordt gezet door de server (en door de client bij het welkomstbericht);
     /// Weapons.Get kiest daarmee de juiste wapentabel.
     /// </summary>
     public static class Modes
     {
-        public const string Team = "team", Overdrive = "overdrive";
-        public static readonly string[] Ids = { Team, Overdrive };
+        public const string Team = "team", Overdrive = "overdrive", Rescue = "redding", Flag = "vlag", Zones = "zones", LastTeam = "laatste";
+        public static readonly string[] Ids = { Team, Rescue, Flag, Zones, LastTeam, Overdrive };
 
         public static string Current = Team;
         public static bool Arena => Current == Overdrive;
+        /// <summary>Modus met doelen in de map (vermisten, vlaggen of zones).</summary>
+        public static bool Goals => Current == Rescue || Current == Flag || Current == Zones;
 
         public static bool IsValid(string id) => System.Array.IndexOf(Ids, id) >= 0;
-        public static string NameOf(string id) => id == Overdrive ? "Overdrive" : "Team Deathmatch";
-        public static string DescriptionOf(string id) => id == Overdrive
-            ? "Ieder voor zich. Snel bewegen, wapens en powerups oppakken. Eerste met 30 frags wint."
-            : "Twee teams, kies je eigen wapen. Eerste team met 50 kills wint.";
-        public static int DefaultScoreLimit(string id) => id == Overdrive ? 30 : 50;
+        public static string NameOf(string id)
+        {
+            switch (id)
+            {
+                case Overdrive: return "Overdrive";
+                case Rescue: return "Redding";
+                case Flag: return "Vlaggenroof";
+                case Zones: return "Zones";
+                case LastTeam: return "Laatste Team";
+                default: return "Team Deathmatch";
+            }
+        }
+
+        public static string DescriptionOf(string id)
+        {
+            switch (id)
+            {
+                case Overdrive: return "Ieder voor zich. Snel bewegen, wapens en powerups oppakken. Eerste met 30 frags wint.";
+                case Rescue: return "Zoek vermiste mensen en breng ze naar jullie ophaalpunt. Eerste team met 7 geredde mensen wint.";
+                case Flag: return "Pak de vlag van de ander en breng hem naar je eigen vlag. Eerste team met 3 vlaggen wint.";
+                case Zones: return "Verover en bewaak zone A, B en C. Elke zone levert punten op. Eerste team met 150 punten wint.";
+                case LastTeam: return "Eén leven per ronde. Het team dat overblijft wint de ronde. Eerste team met 4 rondes wint.";
+                default: return "Twee teams, kies je eigen wapen. Eerste team met 50 kills wint.";
+            }
+        }
+
+        public static int DefaultScoreLimit(string id)
+        {
+            switch (id)
+            {
+                case Overdrive: return 30;
+                case Rescue: return 7;
+                case Flag: return 3;
+                case Zones: return 150;
+                case LastTeam: return 4;
+                default: return 50;
+            }
+        }
     }
+
+    /// <summary>
+    /// Getallen van Redding, Vlaggenroof, Zones en Laatste Team (GOK, later te balanceren).
+    /// Zelfde waarden in goal_rules.gd (Godot) en FFGoals.h (Unreal).
+    /// </summary>
+    public static class GoalRules
+    {
+        // Redding
+        public const int MinLost = 4, MaxLost = 8, MaxFollowers = 2;
+        public const float FindRadius = 1.7f, FindTime = 1.5f, FollowGap = 1.3f, FollowSpeed = 6.8f;
+        public const float NewLostAfter = 8f, CallEvery = 9f, CallRange = 24f;
+        /// <summary>Hoeveel mensen er tegelijk vermist zijn.</summary>
+        public static int LostCount(int players) => Mathf.Clamp(3 + players / 4, MinLost, MaxLost);
+        // Vlaggenroof
+        public const float TouchRadius = 1.3f, FlagReturn = 25f;
+        /// <summary>Zonder markering in de map staat de vlag zo ver (m lopen) van de spawn.</summary>
+        public const float FlagFromSpawn = 12f;
+        // Zones
+        public const float ZoneRadius = 4f, CaptureTime = 6f, ZonePointEvery = 2.5f;
+        public const int MaxCapturers = 3;
+        // Laatste Team
+        public const float DuelTime = 150f, DuelPause = 5f;
+        // Overal: hoogteverschil waarbij je nog bij een doel bent (zodat een verdieping hoger niet telt)
+        public const float MaxHeight = 1.6f;
+    }
+
+    /// <summary>Volgorde ligt vast: gaat zo over het netwerk.</summary>
+    public enum GoalKind : byte { Person, Rescue, Flag, Zone }
+    /// <summary>Person: Hidden/Finding/Follow/Waiting. Flag: Home/Carried/Dropped.</summary>
+    public enum GoalState : byte { Idle, Finding, Moving, Dropped }
 
     /// <summary>Getallen van Overdrive op één plek (GOK, later te balanceren).</summary>
     public static class ArenaRules

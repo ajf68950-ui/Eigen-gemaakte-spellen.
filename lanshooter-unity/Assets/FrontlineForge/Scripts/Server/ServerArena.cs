@@ -232,15 +232,8 @@ namespace FF
                 score += Mathf.Min(near, 25f) - (near < 2f ? 100f : 0f);
                 if (score > bestScore) { bestScore = score; best = n; }
             }
-            // Kijk de kant op waar het meeste ruimte is.
-            var at = _nav.Nodes[best]; float yaw = 0, far = -1;
-            for (int a = 0; a < 360; a += 45)
-            {
-                var dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
-                float d = Physics.Raycast(at + Vector3.up * 1.4f, dir, out var hit, 40f, _mapMask, QueryTriggerInteraction.Ignore) ? hit.distance : 40f;
-                if (d > far) { far = d; yaw = a; }
-            }
-            return (at + Vector3.up * 0.05f, yaw);
+            var at = _nav.Nodes[best];
+            return (at + Vector3.up * 0.05f, OpenYaw(at, 1.4f));
         }
 
         void ArenaSpawned(SPlayer p)

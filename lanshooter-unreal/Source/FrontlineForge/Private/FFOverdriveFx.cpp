@@ -2,6 +2,7 @@
 #include "FFArena.h"
 #include "FFCharacter.h"
 #include "FFGameInstance.h"
+#include "FFGoalState.h"
 #include "FFMovement.h"
 #include "FFOverdriveState.h"
 #include "Components/AudioComponent.h"
@@ -54,8 +55,10 @@ AFFOverdriveFx::AFFOverdriveFx()
 
 AFFOverdriveFx* AFFOverdriveFx::Get(const UWorld* World)
 {
-	const AFFOverdriveState* GS = World ? World->GetGameState<AFFOverdriveState>() : nullptr;
-	return GS ? GS->Fx.Get() : nullptr;
+	if (!World) return nullptr;
+	if (const AFFOverdriveState* GS = World->GetGameState<AFFOverdriveState>()) return GS->Fx.Get();
+	const AFFGoalState* Goals = World->GetGameState<AFFGoalState>();
+	return Goals ? Goals->Fx.Get() : nullptr;
 }
 
 void AFFOverdriveFx::BeginPlay()
@@ -111,6 +114,11 @@ UMaterialInterface* AFFOverdriveFx::PartMaterial(FName Name, const FLinearColor&
 	else if (Name == "gun_poly") C = FLinearColor(0.09f, 0.1f, 0.07f);
 	else if (Name == "gun_wood") C = FLinearColor(0.2f, 0.09f, 0.035f);
 	else if (Name == "gun_red") C = FLinearColor(0.6f, 0.04f, 0.02f);
+	return Solid(C);
+}
+
+UMaterialInterface* AFFOverdriveFx::Solid(const FLinearColor& C)
+{
 	const FString Key = TEXT("s") + C.ToFColor(false).ToHex();
 	if (const TObjectPtr<UMaterialInstanceDynamic>* Found = Mats.Find(Key)) return *Found;
 	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(SolidBase, this);
@@ -246,7 +254,7 @@ void AFFOverdriveFx::RunTest(float Dt)
 		PC->SetControlRotation(FRotator(0.0, PC->GetControlRotation().Yaw + 50.0 * Dt, 0.0));
 		C->AddMovementInput(FRotator(0.0, PC->GetControlRotation().Yaw, 0.0).Vector());
 		if (UFFMovement* M = Cast<UFFMovement>(C->GetCharacterMovement())) M->bHoldJump = T > 3.0 && T < 4.5;
-		if (T < 2.0) C->Arena->TryFire();
+		if (T < 2.0 && C->Arena->IsOn()) C->Arena->TryFire();
 	}
 	if (BoomShotAt > 0.0 && Now >= BoomShotAt)
 	{
@@ -313,6 +321,31 @@ static TArray<uint8> OdTones(std::initializer_list<float> Freqs, float Each)
 	return Out;
 }
 
+/** Roep om hulp: twee lettergrepen met de boventonen van een stem. */
+static TArray<uint8> OdHelp(float Pitch)
+{
+	TArray<float> S;
+	S.SetNumUninitialized(int32(OdSampleRate * 0.95f));
+	for (int32 i = 0; i < S.Num(); i++)
+	{
+		const float T = float(i) / OdSampleRate;
+		const bool bFirst = T < 0.42f;
+		const float U = bFirst ? T / 0.42f : (T - 0.42f) / 0.53f;
+		const float Env = FMath::Clamp(U * 12.f, 0.f, 1.f) * FMath::Clamp((1.f - U) * 5.f, 0.f, 1.f);
+		const float Hz = Pitch * (bFirst ? 1.1f + 0.15f * U : 1.3f - 0.35f * U);
+		float V = 0.f;
+		for (int32 k = 1; k < 8; k++)
+		{
+			const float F = Hz * k;
+			V += FMath::Sin(2.f * PI * F * T) * (FMath::Exp(-FMath::Square((F - 700.f) / 260.f)) + 0.6f * FMath::Exp(-FMath::Square((F - 1200.f) / 300.f)) + 0.25f / k);
+		}
+		S[i] = V * 0.28f * Env;
+	}
+	TArray<uint8> Out;
+	OdPcm(S, Out);
+	return Out;
+}
+
 void AFFOverdriveFx::MakeSounds()
 {
 	Pcm.Add("pistol", OdNoise(0.18f, 0.55f, 150.f, 8.f));
@@ -332,6 +365,10 @@ void AFFOverdriveFx::MakeSounds()
 	Pcm.Add("medal", OdTones({ 660.f, 880.f, 1320.f }, 0.09f));
 	Pcm.Add("lead", OdTones({ 440.f, 587.f, 880.f }, 0.12f));
 	Pcm.Add("behind", OdTones({ 440.f, 330.f }, 0.14f));
+	Pcm.Add("info", OdTones({ 660.f, 440.f }, 0.11f));
+	Pcm.Add("help_a", OdHelp(175.f));
+	Pcm.Add("help_b", OdHelp(235.f));
+	Pcm.Add("help_c", OdHelp(130.f));
 }
 
 void AFFOverdriveFx::Play(FName Id, const FVector* At)

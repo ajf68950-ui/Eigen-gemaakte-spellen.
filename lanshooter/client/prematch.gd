@@ -14,6 +14,7 @@ var _team_page: Control
 var _weapon_page: Control
 var _team_cards: Array = []       # per team: {"name", "count", "list", "button", "panel"}
 var _msg: Label
+var _mode_info: Label             # uitleg van de spelmodus
 var _rename: LineEdit
 var _close_btn: Button
 var _weapon_buttons := {}
@@ -156,6 +157,10 @@ func _build_team_page() -> Control:
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", 14)
 	_header(v, "STAP 1 VAN 2", "KIES JE TEAM", "Maximaal %d spelers per team. Zit een team vol, dan kun je toekijken." % Network.MAX_PER_TEAM)
+	_mode_info = Label.new()
+	_mode_info.add_theme_font_size_override("font_size", 18)
+	_mode_info.visible = false
+	v.add_child(_mode_info)
 
 	var row := HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -185,6 +190,10 @@ func _build_team_page() -> Control:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(sp)
+	var leave := Button.new()
+	leave.text = "Naar het hoofdmenu"
+	leave.pressed.connect(func() -> void: combat.game.overdrive.leave_game())
+	bottom.add_child(leave)
 	_close_btn = Button.new()
 	_close_btn.text = "Sluiten"
 	_close_btn.pressed.connect(close)
@@ -364,6 +373,9 @@ func _show_team_page() -> void:
 func _refresh_teams() -> void:
 	var g: Node = combat.game
 	var me := multiplayer.get_unique_id()
+	_mode_info.visible = g.goals.on
+	if g.goals.on:
+		_mode_info.text = "%s: %s" % [GoalRules.MODES[g.goals.mode].name, GoalRules.MODES[g.goals.mode].info]
 	for t in 2:
 		var card: Dictionary = _team_cards[t]
 		var names := []

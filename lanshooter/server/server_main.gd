@@ -3,10 +3,11 @@ extends Node
 ## Instellen via commandoregel (na "--") of omgevingsvariabelen (Docker):
 ##   --port=8832          LANSHOOTER_PORT
 ##   --name="Mijn server" LANSHOOTER_NAME
-##   --mode=overdrive     LANSHOOTER_MODE           ieder voor zich met powerups
-##   --bots=7             LANSHOOTER_BOTS           alleen in Overdrive
+##   --mode=redding       LANSHOOTER_MODE           team, redding, vlag, zones, laatste of overdrive
+##   --bots=7             LANSHOOTER_BOTS           in alle modi behalve team
+##   --score=7            LANSHOOTER_SCORE_LIMIT    in redding, vlag, zones en laatste
 ##   --frags=30           LANSHOOTER_FRAG_LIMIT     alleen in Overdrive
-##   --minutes=10         LANSHOOTER_ROUND_MINUTES  alleen in Overdrive
+##   --minutes=10         LANSHOOTER_ROUND_MINUTES  lengte van een ronde, niet in team
 
 
 func _ready() -> void:

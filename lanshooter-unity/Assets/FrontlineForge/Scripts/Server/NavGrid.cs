@@ -7,7 +7,8 @@ namespace FF
     /// Raster van plekken waar je kunt staan, uitgerekend uit de botsvormen van de
     /// geladen map (dus ook voor zelf bewerkte maps). Begint bij een spawnplek en
     /// breidt uit zolang er vrije vloer is: alles in het raster is dus bereikbaar.
-    /// Overdrive gebruikt dit voor oppakplekken, spawns en de looproutes van bots.
+    /// Verdiepingen boven elkaar mogen: per vakje kunnen er meer vloeren zijn.
+    /// Voor oppakplekken, spawns, doelen en de looproutes van bots.
     /// </summary>
     public class NavGrid
     {
@@ -18,7 +19,8 @@ namespace FF
 
         public readonly List<Vector3> Nodes = new List<Vector3>();
         readonly List<int[]> _next = new List<int[]>();
-        readonly Dictionary<long, int> _byCell = new Dictionary<long, int>();
+        readonly Dictionary<long, int> _byCell = new Dictionary<long, int>();   // laatst gevonden vloer in dit vakje
+        readonly List<int> _under = new List<int>();                            // volgende vloer in hetzelfde vakje, -1 = geen
         int[] _from, _stamp, _queue;
         int _round;
 
@@ -73,16 +75,32 @@ namespace FF
             }
         }
 
-        int At(int x, int z, float y) => _byCell.TryGetValue(Key(x, z), out int n) && Mathf.Abs(Nodes[n].y - y) <= Step + 0.02f ? n : -1;
+        int First(int x, int z) => _byCell.TryGetValue(Key(x, z), out int n) ? n : -1;
+
+        /// <summary>Vloer in dit vakje die hooguit max in hoogte scheelt, anders -1.</summary>
+        int At(int x, int z, float y, float max = Step + 0.02f)
+        {
+            for (int n = First(x, z); n >= 0; n = _under[n]) if (Mathf.Abs(Nodes[n].y - y) <= max) return n;
+            return -1;
+        }
 
         int TryAdd(int x, int z, float y, int mask, float step)
         {
-            if (_byCell.TryGetValue(Key(x, z), out int have)) return have;
+            int have = At(x, z, y);
+            if (have >= 0) return have;
             var top = new Vector3(x * Cell, y + step + 0.3f, z * Cell);
             if (!Physics.Raycast(top, Vector3.down, out var hit, step * 2f + 0.3f, mask, QueryTriggerInteraction.Ignore)) return -1;
-            if (hit.normal.y < 0.7f) return -1;
+            if (hit.normal.y < 0.7f)
+            {
+                // Precies op de naad tussen twee vloerdelen lijkt het een wand: ernaast nog eens meten
+                top += new Vector3(0.03f, 0, 0.03f);
+                if (!Physics.Raycast(top, Vector3.down, out hit, step * 2f + 0.3f, mask, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f) return -1;
+            }
             var p = hit.point;
+            have = At(x, z, p.y, 1f);        // zelfde vloer, van een andere kant bereikt
+            if (have >= 0) return have;
             if (Physics.CheckCapsule(p + Vector3.up * (Radius + Step), p + Vector3.up * (1.75f - Radius), Radius, mask, QueryTriggerInteraction.Ignore)) return -1;
+            _under.Add(First(x, z));
             _byCell[Key(x, z)] = Nodes.Count;
             Nodes.Add(p);
             return Nodes.Count - 1;
@@ -101,14 +119,33 @@ namespace FF
                     for (int z = -ring; z <= ring; z++)
                     {
                         if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) != ring) continue;
-                        if (!_byCell.TryGetValue(Key(cx + x, cz + z), out int n)) continue;
-                        if (minOpen > 0 && _next[n].Length < minOpen) continue;
-                        var d = Nodes[n] - pos; d.y *= 0.3f;
-                        if (d.sqrMagnitude < bestD) { bestD = d.sqrMagnitude; best = n; }
+                        for (int n = First(cx + x, cz + z); n >= 0; n = _under[n])
+                        {
+                            if (minOpen > 0 && _next[n].Length < minOpen) continue;
+                            var d = Nodes[n] - pos;
+                            if (Mathf.Abs(d.y) < 1.6f) d.y *= 0.3f;     // verder weg = andere verdieping
+                            if (d.sqrMagnitude < bestD) { bestD = d.sqrMagnitude; best = n; }
+                        }
                     }
                 if (best >= 0 && ring * Cell > Mathf.Sqrt(bestD)) break;
             }
             return best;
+        }
+
+        /// <summary>Aantal stappen van deze plek naar elke andere (-1 = niet bereikbaar).</summary>
+        public int[] StepsFrom(int start)
+        {
+            var steps = new int[Nodes.Count];
+            for (int i = 0; i < steps.Length; i++) steps[i] = -1;
+            if (start < 0) return steps;
+            int head = 0, tail = 0;
+            _queue[tail++] = start; steps[start] = 0;
+            while (head < tail)
+            {
+                int n = _queue[head++];
+                foreach (int m in _next[n]) if (steps[m] < 0) { steps[m] = steps[n] + 1; _queue[tail++] = m; }
+            }
+            return steps;
         }
 
         /// <summary>Kortste route; false als er geen is. path[0] = eerste stap.</summary>

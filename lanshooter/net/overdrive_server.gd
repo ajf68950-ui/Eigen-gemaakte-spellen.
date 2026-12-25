@@ -268,57 +268,11 @@ func _build_map_data() -> void:
 		_add_bot()
 
 
-## Open plekken waar gespeeld wordt. Heeft de map binnenruimtes, dan tellen
-## buitenplekken alleen mee als ze dicht bij het gebouw liggen.
 func _open_spots(every: int) -> PackedVector3Array:
-	var inside := PackedVector3Array()
-	var outside := PackedVector3Array()
-	for i in range(0, nav.nodes.size(), every):
-		if nav.openness[i] == 8:
-			if nav.indoor[i] == 1:
-				inside.append(nav.nodes[i])
-			else:
-				outside.append(nav.nodes[i])
-	if inside.size() * every < 400:
-		inside.append_array(outside)
-		return inside
-	var near := {}
-	for p in inside:
-		near[Vector2i(roundi(p.x / 6.0), roundi(p.z / 6.0))] = true
-	for p in outside:
-		if near.has(Vector2i(roundi(p.x / 6.0), roundi(p.z / 6.0))):
-			inside.append(p)
-	return inside
-
-
-## Kiest er tot n, steeds de plek die het verst van alle gekozen plekken ligt.
-func _spread(from: PackedVector3Array, n: int, min_dist: float) -> PackedVector3Array:
-	var res := PackedVector3Array()
-	if from.is_empty():
-		return res
-	var center := Vector3.ZERO
-	for p in from:
-		center += p
-	center /= from.size()
-	var dist := PackedFloat32Array()
-	dist.resize(from.size())
-	var first := 0
-	for i in from.size():
-		dist[i] = INF
-		if from[i].distance_squared_to(center) < from[first].distance_squared_to(center):
-			first = i
-	var pick := first
-	while res.size() < n:
-		var at := from[pick]
-		res.append(at)
-		pick = 0
-		for i in from.size():
-			dist[i] = minf(dist[i], from[i].distance_squared_to(at))
-			if dist[i] > dist[pick]:
-				pick = i
-		if dist[pick] < min_dist * min_dist:
-			break
-	return res
+	var list := PackedVector3Array()
+	for i in nav.spots(every):
+		list.append(nav.nodes[i])
+	return list
 
 
 ## Eigen plekken in de map: Marker3D in groep "pickup" met metadata "item"
@@ -336,7 +290,7 @@ func _build_items() -> void:
 	if not items.is_empty() or nav == null:
 		return
 	var spots := _open_spots(3)
-	var order := _spread(spots, clampi(spots.size() * 3 / 100, 32, 44), 3.5)
+	var order := NavGrid.spread(spots, clampi(spots.size() * 3 / 100, 32, 44), 3.5)
 	var major := ["powerup", "powerup", "rocket", "mega", "armor_heavy", "sniper", "shotgun", "rifle",
 		"smg", "armor", "health_big", "rocket", "ammo", "shotgun"]
 	var minor := ["health", "ammo", "shard", "health_big", "rifle", "shard", "ammo", "smg", "health", "armor"]
@@ -346,7 +300,7 @@ func _build_items() -> void:
 
 func _build_spawns() -> void:
 	if nav:
-		spawn_spots = _spread(_open_spots(2), 32, 3.0)
+		spawn_spots = NavGrid.spread(_open_spots(2), 32, 3.0)
 
 
 func _add_item(kind: String, pos: Vector3) -> Dictionary:

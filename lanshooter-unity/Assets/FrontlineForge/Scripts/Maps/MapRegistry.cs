@@ -14,6 +14,12 @@ namespace FF
         public readonly List<(Vector3 pos, float yaw)>[] Spawns = { new List<(Vector3, float)>(), new List<(Vector3, float)>() };
         /// <summary>Plekken waar bots naartoe lopen.</summary>
         public readonly List<Vector3> BotPoints = new List<Vector3>();
+        /// <summary>Plekken waar een vermiste verstopt kan zitten (vloerhoogte). pose = "zit", "lig" of "hurk". Leeg = map heeft ze niet.</summary>
+        public readonly List<(Vector3 pos, float yaw, string pose)> Survivors = new List<(Vector3, float, string)>();
+        /// <summary>Ophaalpunten waar je een gevonden vermiste heen brengt: [0] = team 1, [1] = team 2.</summary>
+        public readonly List<(Vector3 pos, float radius)> RescueZones = new List<(Vector3, float)>();
+        /// <summary>Plekken om te veroveren in de modus Zones (A, B, C). Leeg = het spel kiest ze zelf.</summary>
+        public readonly List<(Vector3 pos, string name)> Zones = new List<(Vector3, string)>();
         /// <summary>Waar de spectator-camera begint.</summary>
         public Vector3 SpectatorStart = new Vector3(0, 6, -10);
         /// <summary>Onder deze hoogte ben je uit de map gevallen.</summary>

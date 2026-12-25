@@ -90,6 +90,7 @@ public:
 
 protected:
 	friend class AFFOverdriveMode;
+	friend class AFFGoalsMode;
 
 	// ---- Input ----
 	void MoveForward(float V);

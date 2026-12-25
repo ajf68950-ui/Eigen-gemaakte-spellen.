@@ -66,7 +66,6 @@ private:
 
 	void BuildMapData();
 	TArray<FVector> OpenSpots(int32 Every) const;
-	static TArray<FVector> Spread(const TArray<FVector>& From, int32 Count, double MinDist);
 	AFFArenaItem* AddItem(FName Kind, const FVector& At);
 	void ResetItem(AFFArenaItem* I);
 	void TickItems(double Now);

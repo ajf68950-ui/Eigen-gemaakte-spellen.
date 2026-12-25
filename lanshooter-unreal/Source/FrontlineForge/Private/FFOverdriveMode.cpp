@@ -298,13 +298,14 @@ void AFFOverdriveMode::BuildMapData()
 		if (Items.Num() == 0)
 		{
 			const TArray<FVector> Spots = OpenSpots(3);
-			const TArray<FVector> Order = Spread(Spots, FMath::Clamp(Spots.Num() * 3 / 100, 32, 44), 350.0);
+			TArray<FVector> Order;
+			FFNavGrid::Spread(Spots, FMath::Clamp(Spots.Num() * 3 / 100, 32, 44), 350.0, Order);
 			static const FName Major[] = { "powerup", "powerup", "rocket", "mega", "armor_heavy", "sniper", "shotgun", "rifle", "smg", "armor", "health_big", "rocket", "ammo", "shotgun" };
 			static const FName Minor[] = { "health", "ammo", "shard", "health_big", "rifle", "shard", "ammo", "smg", "health", "armor" };
 			constexpr int32 NMajor = UE_ARRAY_COUNT(Major), NMinor = UE_ARRAY_COUNT(Minor);
 			for (int32 i = 0; i < Order.Num(); i++) AddItem(i < NMajor ? Major[i] : Minor[(i - NMajor) % NMinor], Order[i]);
 		}
-		SpawnSpots = Spread(OpenSpots(2), 32, 300.0);
+		FFNavGrid::Spread(OpenSpots(2), 32, 300.0, SpawnSpots);
 	}
 	else UE_LOG(LogTemp, Warning, TEXT("[Overdrive] geen loopbare vloer gevonden"));
 	if (SpawnSpots.Num() == 0) SpawnSpots = Seeds;
@@ -313,43 +314,11 @@ void AFFOverdriveMode::BuildMapData()
 	for (int32 i = 0; i < BotsWanted; i++) AddBot();
 }
 
-/** Open plekken waar gespeeld wordt. Heeft de map binnenruimtes, dan telt buiten alleen mee vlak bij het gebouw. */
+/** Open plekken waar gespeeld wordt, goed verdeeld over de map. */
 TArray<FVector> AFFOverdriveMode::OpenSpots(int32 Every) const
 {
-	TArray<FVector> In, Out;
-	for (int32 i = 0; i < Grid->Nodes.Num(); i += Every) if (Grid->Openness[i] == 8) (Grid->Indoor[i] ? In : Out).Add(Grid->Nodes[i]);
-	if (In.Num() * Every < 400) { In.Append(Out); return In; }
-	const auto Block = [](const FVector& P) { return FIntPoint(FMath::RoundToInt32(P.X / 600.0), FMath::RoundToInt32(P.Y / 600.0)); };
-	TSet<FIntPoint> Near;
-	for (const FVector& P : In) Near.Add(Block(P));
-	for (const FVector& P : Out) if (Near.Contains(Block(P))) In.Add(P);
-	return In;
-}
-
-/** Kiest er tot Count, steeds de plek die het verst van alle gekozen plekken ligt. */
-TArray<FVector> AFFOverdriveMode::Spread(const TArray<FVector>& From, int32 Count, double MinDist)
-{
 	TArray<FVector> Out;
-	if (From.Num() == 0) return Out;
-	FVector Center = FVector::ZeroVector;
-	for (const FVector& P : From) Center += P;
-	Center /= From.Num();
-	int32 Pick = 0;
-	for (int32 i = 0; i < From.Num(); i++) if (FVector::DistSquared(From[i], Center) < FVector::DistSquared(From[Pick], Center)) Pick = i;
-	TArray<double> Dist;
-	Dist.Init(MAX_dbl, From.Num());
-	while (Out.Num() < Count)
-	{
-		const FVector At = From[Pick];
-		Out.Add(At);
-		Pick = 0;
-		for (int32 i = 0; i < From.Num(); i++)
-		{
-			Dist[i] = FMath::Min(Dist[i], FVector::DistSquared(From[i], At));
-			if (Dist[i] > Dist[Pick]) Pick = i;
-		}
-		if (Dist[Pick] < MinDist * MinDist) break;
-	}
+	for (const int32 i : Grid->Spots(Every)) Out.Add(Grid->Nodes[i]);
 	return Out;
 }
 

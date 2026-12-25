@@ -11,7 +11,7 @@ class UPointLightComponent;
 class UStaticMeshComponent;
 
 /**
- * Beeld en geluid van Overdrive: gloeiende kleuren, rookwolkjes, lichtstrepen,
+ * Beeld en geluid van Overdrive en de teammodi met een doel: gloeiende kleuren, rookwolkjes, lichtstrepen,
  * ontploffingen en geluiden. Alles wordt in code gemaakt, zonder losse bestanden.
  * Bestaat alleen op clients (en de host).
  */
@@ -24,11 +24,13 @@ public:
 	AFFOverdriveFx();
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
-	/** nullptr op een dedicated server en buiten Overdrive. */
+	/** nullptr op een dedicated server en in de gewone teammodus. */
 	static AFFOverdriveFx* Get(const UWorld* World);
 
 	/** Lichtgevende kleur, eventueel doorzichtig. Gedeeld per kleur. */
 	UMaterialInterface* Glow(const FLinearColor& Color, float Alpha);
+	/** Gewone, belichte kleur. Gedeeld per kleur. */
+	UMaterialInterface* Solid(const FLinearColor& Color);
 	/** Materiaal bij een kleurnaam uit FFODPart. */
 	UMaterialInterface* PartMaterial(FName Key, const FLinearColor& ItemColor);
 	UStaticMeshComponent* MakePart(AActor* Owner, USceneComponent* Parent, const FFODPart& P, UMaterialInterface* M);
