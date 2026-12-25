@@ -51,3 +51,5 @@ public class HeaderAttribute:Attribute{public HeaderAttribute(string s){}}public
 public static class Gizmos{public static Color color;public static Matrix4x4 matrix;public static void DrawSphere(Vector3 a,float r){}public static void DrawWireSphere(Vector3 a,float r){}public static void DrawLine(Vector3 a,Vector3 b){}public static void DrawRay(Vector3 a,Vector3 b){}public static void DrawCube(Vector3 a,Vector3 b){}public static void DrawWireCube(Vector3 a,Vector3 b){}}
 }
 namespace UnityEngine.Rendering{public enum IndexFormat{UInt16,UInt32}public enum ShadowCastingMode{Off,On,TwoSided}public enum LightProbeUsage{Off,BlendProbes}public enum ReflectionProbeUsage{Off,BlendProbes,Simple}public enum AmbientMode{Skybox,Trilight,Flat}public enum DefaultReflectionMode{Skybox,Custom}}
+
+namespace FF{public static class GoalRules{public const float ZoneRadius=4f;}}

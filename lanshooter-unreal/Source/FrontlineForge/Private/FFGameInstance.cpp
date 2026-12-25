@@ -16,6 +16,7 @@ struct FFMapEntry { const TCHAR* Path; const TCHAR* Name; };
 static const FFMapEntry MapList[] = {
 	{ TEXT("/Game/Maps/Dagbesteding_Licht"), TEXT("Dagbesteding") },
 	{ TEXT("/Game/Maps/Testarena"), TEXT("Testarena") },
+	{ TEXT("/Game/Maps/Ziekenhuis"), TEXT("Verlaten ziekenhuis") },
 	{ TEXT("/Game/Maps/Dagbesteding"), TEXT("Dagbesteding (eerste versie)") },
 };
 

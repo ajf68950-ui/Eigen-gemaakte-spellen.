@@ -54,19 +54,28 @@ for _ in range(n):
     v=np.frombuffer(f,'f4',c*3,o).reshape(-1,3)[:,[0,2,1]]; o+=c*12
     nn=np.frombuffer(f,'f4',c*3,o).reshape(-1,3)[:,[0,2,1]]; o+=c*12
     u=np.frombuffer(f,'f4',c*2,o); o+=c*8; ix=np.frombuffer(f,"i4",tc,o).reshape(-1,3)[:,::-1]; o+=tc*4
+    ix=ix[(ix[:,0]!=ix[:,1])&(ix[:,1]!=ix[:,2])&(ix[:,0]!=ix[:,2])]   # platgevallen driehoekjes laten Blender vastlopen
     tag=nm; nm=nm.rsplit('_t',1)[0]
     me=bpy.data.meshes.new(nm); me.from_pydata(v,[],ix.tolist()); uv=me.uv_layers.new(); flat=ix.ravel()
     uv.data.foreach_set('uv',u.reshape(-1,2)[flat].ravel()); me.normals_split_custom_set(nn[flat].tolist()); me.materials.append(mat(nm))
     ob_=bpy.data.objects.new(tag,me); sc.collection.objects.link(ob_); ob_['tier']=int(tag[-1])
+META=__import__('json').load(open(binf+'.json')) if os.path.exists(binf+'.json') else {}
+EIGEN=META.get('id') not in (None,'arena','dagbesteding')   # nieuwere maps: lampen, zon en lucht komen uit de mapcode zelf
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; bg=w.node_tree.nodes['Background']; bg.inputs[0].default_value=(.55,.7,1,1); bg.inputs[1].default_value=1.5
 hd=HIER+'/../../maps/common/foto/lucht.hdr'
+if EIGEN and os.path.exists(hd[:-4]+'_'+META['id']+'.hdr'): hd=hd[:-4]+'_'+META['id']+'.hdr'
 if os.path.exists(hd):
     t=w.node_tree.nodes.new('ShaderNodeTexEnvironment'); t.image=bpy.data.images.load(hd); mp=w.node_tree.nodes.new('ShaderNodeMapping'); tc=w.node_tree.nodes.new('ShaderNodeTexCoord'); mp.inputs['Rotation'].default_value=(0,0,0); w.node_tree.links.new(tc.outputs['Generated'],mp.inputs[0]); w.node_tree.links.new(mp.outputs[0],t.inputs[0]); w.node_tree.links.new(t.outputs[0],bg.inputs[0])
-su=bpy.data.lights.new('s','SUN'); su.energy=4; su.color=(1,.9,.75); su.angle=.01; so=bpy.data.objects.new('s',su); sc.collection.objects.link(so)
+su=bpy.data.lights.new('s','SUN'); su.energy=4*(META['zon']/1.6 if EIGEN else 1); su.color=(1,.9,.75); su.angle=.01; so=bpy.data.objects.new('s',su); sc.collection.objects.link(so)
 # Unity Euler(42,-35,0): richting
 rx,ry=math.radians(48),math.radians(-35); d=Vector((math.sin(ry)*math.cos(rx),math.cos(ry)*math.cos(rx),-math.sin(rx))); so.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
-src=open(ff+'/Scripts/Maps/DagbestedingMap.cs').read() if 'arena' not in binf else ''
+src=open(ff+'/Scripts/Maps/DagbestedingMap.cs').read() if 'arena' not in binf and not EIGEN else ''
 for m in re.finditer(r'^\s+R\(([^)]*)\)',src,re.M):
     a=[x.strip() for x in m[1].split(',')]; ls=[float(x.strip('f')) for x in a[5:]]
     for i in range(0,len(ls),2):
         l=bpy.data.lights.new('l','AREA'); l.energy=float(os.environ.get('LAMP','55')); l.size=.6; l.color=(1,.82,.62); q=bpy.data.objects.new('l',l); q.location=(ls[i]-25.8,10.42-ls[i+1],2.95); sc.collection.objects.link(q)
+for q in (META['lampen'] if EIGEN else []):   # [x, hoogte, z] in Unity -> Blender (x, z, hoogte)
+    x,y,z=q['pos']; warm=q['kleur'][2]<.6; l=bpy.data.lights.new('l','POINT' if warm else 'AREA'); l.energy=q['sterkte']*float(os.environ.get('LAMP','55'))*(.55 if warm else .6); l.color=[lin(c) for c in q['kleur']]
+    if warm: l.shadow_soft_size=.1
+    else: l.shape='RECTANGLE'; l.size=.25; l.size_y=1.1; l.spread=math.pi
+    o_=bpy.data.objects.new('l',l); o_.location=(x,z,y+(0 if warm else .12)); sc.collection.objects.link(o_)

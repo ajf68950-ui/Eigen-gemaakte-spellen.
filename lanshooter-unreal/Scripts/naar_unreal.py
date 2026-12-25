@@ -51,12 +51,13 @@ for n, d in namen.items():
             if os.path.exists(p): shutil.copy(p, uit + '/Texturen/'); tex[d['tex'] + suf] = d['tex'] + suf + e
 for n in [mid + '_licht'] + [f'{mid}_spiegel_{p}' for p in info['panos']]:
     shutil.copy(f'{proj}/maps/baked/{n}.png', uit + '/Texturen/'); tex[n] = n + '.png'
-json.dump(dict(id=mid, materialen=namen, meshes=lijst, botsing=dozen, texturen=tex), open(f'{uit}/{mid}.json', 'w'))
+lucht = 'lucht2d_' + mid if os.path.exists(f'{proj}/maps/common/foto/lucht_{mid}.hdr') else 'lucht2d'
+json.dump(dict(id=mid, materialen=namen, meshes=lijst, botsing=dozen, texturen=tex, map=info.get('map'), lucht=lucht), open(f'{uit}/{mid}.json', 'w'))
 print(mid, len(meshes), 'meshes', len(mats), 'materialen', os.path.getsize(f'{uit}/{mid}.glb') >> 20, 'MB')
 
 # Unreal maakt van .hdr een cubemap; als .exr blijft de lucht een gewone foto
-if not os.path.exists(uit + '/Texturen/lucht2d.exr'):
+if not os.path.exists(f'{uit}/Texturen/{lucht}.exr'):
     import bpy
-    i = bpy.data.images.load(f'{proj}/maps/common/foto/lucht.hdr'); s = bpy.context.scene.render.image_settings
+    i = bpy.data.images.load(f'{proj}/maps/common/foto/lucht{lucht[7:]}.hdr'); s = bpy.context.scene.render.image_settings
     s.file_format, s.color_depth, s.exr_codec = 'OPEN_EXR', '16', 'DWAA'
-    i.save_render(uit + '/Texturen/lucht2d.exr')
+    i.save_render(f'{uit}/Texturen/{lucht}.exr')

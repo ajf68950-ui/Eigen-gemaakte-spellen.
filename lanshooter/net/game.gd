@@ -17,7 +17,7 @@ const MOUSE_SENS := 0.0025
 const PAD_LOOK_SPEED := 3.0
 const SPECTATOR_SPEED := 12.0
 
-## Map: "dagbesteding" (standaard) of "arena" (oude testarena). Server kiest
+## Map: "dagbesteding" (standaard) of "arena" (oude testarena) of "ziekenhuis". Server kiest
 ## via "-- --map=..." of omgevingsvariabele LANSHOOTER_MAP; clients krijgen
 ## de keuze van de server door.
 var map_id := ""
