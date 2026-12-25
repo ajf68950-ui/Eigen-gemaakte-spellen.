@@ -34,6 +34,7 @@ namespace FF
         Text _adminStatus;
         MapView _map;
         ArenaHud _arena;
+        GoalHud _goals;
 
         public bool AnyMenuOpen => _open != Menu.None;
         public bool MapOpen => _map != null && _map.BigOpen;
@@ -121,6 +122,7 @@ namespace FF
             ((RectTransform)_status.transform).anchorMin = Vector2.zero; ((RectTransform)_status.transform).anchorMax = Vector2.one;
 
             _arena = new ArenaHud(_g, _hudLayer);
+            _goals = new GoalHud(_g, _hudLayer);
             _map = new MapView(_g, _hudLayer, UiKit.Fill(_root, "Kaart"));
 
             _scoreboard = UiKit.Centered(_root, "Scorebord", new Vector2(1500, 860));
@@ -188,6 +190,7 @@ namespace FF
         }
 
         public void Announce(int sound, string text, Color color) => _arena.Announce(sound, text, color);
+        public void GoalNews(string text, int team) => _goals.News(text, team);
         public void PickedUp(ItemDef def)
         {
             string plus = def.Weapon == null && def.Amount > 0 ? $"  +{def.Amount}" : "";
@@ -231,6 +234,7 @@ namespace FF
             _score.text = $"<color=#{c1}>{_g.TeamNames[0]}  {_g.TeamScores[0]}</color>   —   <color=#{c2}>{_g.TeamScores[1]}  {_g.TeamNames[1]}</color>";
             if (arena) _score.text = ArenaHud.ScoreLine(_g);
             _arena.Tick();
+            _goals.Tick();
             float tl = _g.RoundTimeLeft;
             _time.text = _g.RoundOver ? "Ronde voorbij" : tl < 0 ? (arena ? "Volgende frag wint" : "") : $"{(int)(tl / 60):00}:{(int)(tl % 60):00}" + (_g.ScoreLimit > 0 ? $"   ·   eerste tot {_g.ScoreLimit}" : "");
 
@@ -284,6 +288,8 @@ namespace FF
                 center = (_g.KilledBy != "" ? $"Uitgeschakeld door {_g.KilledBy}\n" : "") +
                          (left > 0 ? $"<size=26>Terug over {Mathf.CeilToInt(left)} s</size>" : "<size=26>Wachten op spawn...</size>");
             }
+            else if (!alive && _g.MyTeam >= 0 && Modes.Current == Modes.LastTeam && !_goals.Quiet)
+                center = (_g.KilledBy != "" ? $"Uitgeschakeld door {_g.KilledBy}\n" : "") + "<size=26>Volgende ronde doe je weer mee</size>";
             _center.text = center;
             _spec.text = !alive && _welcomedVisible ? _g.SpectatorLabel() + "   ·   klik/RB = volgende, spatie/A = vrije camera, B = " + (arena ? "meedoen" : "team kiezen") + ", M = kaart" : "";
 
@@ -352,8 +358,8 @@ namespace FF
             UiKit.Clear(_scoreboard);
             if (Modes.Arena) { BuildArenaBoard(); return; }
             string title = _g.RoundOver
-                ? (_g.Winner < 0 ? "Gelijkspel" : $"{_g.TeamNames[_g.Winner]} wint de ronde")
-                : $"{_g.ServerName}   ·   {MapRegistry.NameOf(_g.MapId)}";
+                ? (_g.Winner < 0 ? "Gelijkspel" : $"{_g.TeamNames[_g.Winner]} wint")
+                : $"{Modes.NameOf(Modes.Current)}   ·   {MapRegistry.NameOf(_g.MapId)}";
             UiKit.Label(_scoreboard, title, 34, TextAnchor.MiddleCenter, UiKit.Accent, FontStyle.Bold);
             var cols = UiKit.Row(_scoreboard, 640, 24);
             for (int team = 0; team < 2; team++)
@@ -362,14 +368,28 @@ namespace FF
                 UiKit.VList(col, 2);
                 col.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
                 UiKit.Label(col, $"{_g.TeamNames[team]}   {_g.TeamScores[team]}", 30, TextAnchor.MiddleLeft, UiKit.TeamColor(team), FontStyle.Bold);
-                ScoreRow(col, "Naam", "K", "D", "HS", "Schade", "Gekregen", "Ping", UiKit.Muted, false);
-                foreach (var e in _g.Roster.Values.Where(e => e.Team == team).OrderByDescending(e => e.Kills).ThenBy(e => e.Deaths))
+                string goal = GoalColumn();
+                ScoreRow(col, "Naam", "K", "D", "HS", "Schade", "Gekregen", "Ping", UiKit.Muted, false, goal);
+                foreach (var e in _g.Roster.Values.Where(e => e.Team == team).OrderByDescending(e => goal != null ? e.Goals : 0).ThenByDescending(e => e.Kills).ThenBy(e => e.Deaths))
                     ScoreRow(col, (e.Alive ? "" : "† ") + e.Name, e.Kills.ToString(), e.Deaths.ToString(), e.Headshots.ToString(),
                         e.DmgDealt.ToString(), e.DmgTaken.ToString(), e.Bot ? "BOT" : e.Ping.ToString(),
-                        e.Id == _g.MyId ? UiKit.Accent : UiKit.TextColor, e.Id == _g.MyId);
+                        e.Id == _g.MyId ? UiKit.Accent : UiKit.TextColor, e.Id == _g.MyId, goal != null ? e.Goals.ToString() : null);
             }
             var specs = _g.Roster.Values.Where(e => e.Team < 0).Select(e => e.Name).ToList();
             UiKit.Label(_scoreboard, specs.Count > 0 ? "Kijken mee: " + string.Join(", ", specs) : "", 20, TextAnchor.MiddleLeft, UiKit.Muted);
+        }
+
+        /// <summary>Kop van de extra kolom in deze modus, null = geen.</summary>
+        static string GoalColumn()
+        {
+            switch (Modes.Current)
+            {
+                case Modes.Rescue: return "Gered";
+                case Modes.Flag: return "Vlag";
+                case Modes.Zones: return "Zone";
+                case Modes.LastTeam: return "Over";
+                default: return null;
+            }
         }
 
         /// <summary>Overdrive: één ranglijst, verdeeld over twee kolommen.</summary>
@@ -398,13 +418,13 @@ namespace FF
             UiKit.Label(_scoreboard, specs.Count > 0 ? "Kijken mee: " + string.Join(", ", specs) : "", 20, TextAnchor.MiddleLeft, UiKit.Muted);
         }
 
-        static void ScoreRow(Transform parent, string name, string k, string d, string hs, string dmg, string taken, string ping, Color c, bool bold)
+        static void ScoreRow(Transform parent, string name, string k, string d, string hs, string dmg, string taken, string ping, Color c, bool bold, string goal = null)
         {
             var row = UiKit.Row(parent, 30, 4);
             var style = bold ? FontStyle.Bold : FontStyle.Normal;
             var n = UiKit.Label(row, name, 22, TextAnchor.MiddleLeft, c, style);
             n.GetComponent<LayoutElement>().flexibleWidth = 4;
-            foreach (var v in new[] { k, d, hs, dmg, taken, ping })
+            foreach (var v in goal != null ? new[] { goal, k, d, hs, dmg, taken, ping } : new[] { k, d, hs, dmg, taken, ping })
                 UiKit.Label(row, v, 22, TextAnchor.MiddleCenter, c, style).GetComponent<LayoutElement>().flexibleWidth = 1;
         }
 
@@ -439,9 +459,10 @@ namespace FF
         public void OpenTeamSelect()
         {
             if (Modes.Arena) { OpenArenaJoin(); return; }
-            var box = OpenMenu(Menu.Team, new Vector2(820, 700));
+            var box = OpenMenu(Menu.Team, new Vector2(820, 770));
             UiKit.Label(box, "Kies je team", 44, TextAnchor.MiddleLeft, UiKit.Accent, FontStyle.Bold);
-            UiKit.Label(box, $"{_g.ServerName}  ·  {MapRegistry.NameOf(_g.MapId)}", 22, TextAnchor.MiddleLeft, UiKit.Muted);
+            UiKit.Label(box, $"{_g.ServerName}  ·  {MapRegistry.NameOf(_g.MapId)}  ·  {Modes.NameOf(Modes.Current)}", 22, TextAnchor.MiddleLeft, UiKit.Muted);
+            UiKit.Label(box, Modes.DescriptionOf(Modes.Current), 20, TextAnchor.UpperLeft, UiKit.TextColor).GetComponent<LayoutElement>().preferredHeight = 54;
             Button first = null;
             for (int t = 0; t < 2; t++)
             {

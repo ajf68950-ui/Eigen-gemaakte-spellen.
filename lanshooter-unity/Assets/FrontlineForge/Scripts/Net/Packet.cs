@@ -7,7 +7,7 @@ namespace FF
     /// <summary>Berichttypes. Client -> server onder 50, server -> client vanaf 50.</summary>
     public static class Msg
     {
-        public const int ProtocolVersion = 3;      // 2: spelmodus Overdrive, 3: liggen en leunen
+        public const int ProtocolVersion = 4;      // 2: spelmodus Overdrive, 3: liggen en leunen, 4: modi met doelen
         public const ushort DefaultPort = 8832;
         public const int MaxPerTeam = 12;           // 12 vs 12
         public const int MaxClients = 32;           // 24 spelers + spectators (GOK)
@@ -22,6 +22,8 @@ namespace FF
         // alleen Overdrive
         public const byte SItems = 70, SItem = 71, SItemGone = 72, SArena = 73, SPellets = 74, SRocket = 75, SBoom = 76,
             SPush = 77, SAnnounce = 78, SPickup = 79;
+        // teammodi met een doel
+        public const byte SGoals = 80, SGoalNews = 81;
 
         // teams
         public const int TeamNone = -2;      // nog niet gekozen

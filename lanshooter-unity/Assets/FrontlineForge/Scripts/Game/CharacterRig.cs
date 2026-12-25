@@ -26,6 +26,8 @@ namespace FF
         public float Pitch;          // graden, positief = omlaag
         public float Low, Lean;      // houding, zie BodyPose (komt al vloeiend binnen)
         public bool Alive = true, Aiming;
+        public float Sit;            // 0..1: op de grond zitten met de benen vooruit (vermisten in Redding)
+        public bool Waving;          // alleen zonder wapen: met één arm zwaaien
         public Vector3 Velocity;     // wereld, voor de looppas (anders afgeleid van positie)
         public bool UseMeasuredVelocity = true;
 
@@ -315,6 +317,8 @@ namespace FF
             if (_weaponId == weapon && _weapon != null) return;
             if (_weapon != null) Destroy(_weapon);
             _weaponId = weapon;
+            _weapon = null;
+            if (string.IsNullOrEmpty(weapon)) return;      // burger: geen wapen
             _weapon = WeaponModels.Build(weapon, _weaponHolder, false);
             foreach (var r in _weapon.GetComponentsInChildren<Renderer>()) _renderers.Add(r);
         }
@@ -394,7 +398,8 @@ namespace FF
             _spine.localRotation = Quaternion.Euler(0, 0, -18f * lean) * Quaternion.Euler(p * 0.55f * up + 10f * cr * (1f - still) - 17f * pr, 0, 0);
             _head.localRotation = Quaternion.Euler(p * Mathf.Lerp(0.4f, 0.7f, pr) - 71f * pr, 0, 8f * lean);
 
-            PoseWeapon(p, pr);
+            if (Sit > 0f) PoseSit(Mathf.SmoothStep(0f, 1f, Sit));
+            if (_weapon != null) PoseWeapon(p, pr); else PoseArms(s * swing, cr, pr);
 
             // Dood: omvallen
             if (_deathT > 0f)
@@ -405,6 +410,29 @@ namespace FF
                 _hips.localRotation = Quaternion.Slerp(hips, pr > 0.5f ? hips * Quaternion.Euler(0, 14f, 0) : Quaternion.Euler(-82f, 0, 12f), t);
                 if (pr > 0.5f) _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.Euler(-8f, 35f, 0), t);
             }
+        }
+
+        void PoseSit(float k)
+        {
+            _hips.localPosition = Vector3.Lerp(_hips.localPosition, new Vector3(0, 0.13f, -0.05f), k);
+            _spine.localRotation = Quaternion.Slerp(_spine.localRotation, Quaternion.Euler(6f, 0, 0), k);
+            _head.localRotation = Quaternion.Slerp(_head.localRotation, Quaternion.Euler(Waving ? -8f : 16f, 0, 0), k);
+            // Links gestrekt, rechts met opgetrokken knie
+            _thighL.localRotation = Quaternion.Slerp(_thighL.localRotation, Quaternion.Euler(-86f, 0, -7f), k);
+            _shinL.localRotation = Quaternion.Slerp(_shinL.localRotation, Quaternion.Euler(4f, 0, 0), k);
+            _thighR.localRotation = Quaternion.Slerp(_thighR.localRotation, Quaternion.Euler(-128f, 0, 8f), k);
+            _shinR.localRotation = Quaternion.Slerp(_shinR.localRotation, Quaternion.Euler(96f, 0, 0), k);
+        }
+
+        /// <summary>Armen zonder wapen: meezwaaien bij het lopen, op de benen bij zitten en hurken, voor je bij liggen.</summary>
+        void PoseArms(float swing, float crouch, float prone)
+        {
+            float rest = Mathf.Max(crouch, Sit), wave = Mathf.Sin(Time.time * 9f) * 18f;
+            float up = Mathf.Lerp(Mathf.Lerp(0f, -38f, rest), -160f, prone), bend = Mathf.Lerp(Mathf.Lerp(-14f, -40f, rest), -35f, prone);
+            _armL.localRotation = Quaternion.Euler(up + swing * 0.8f, 0, -5f);
+            _foreL.localRotation = Quaternion.Euler(bend, 0, 0);
+            _armR.localRotation = Waving && prone < 0.5f ? Quaternion.Euler(-158f, 0, 12f + wave * 0.5f) : Quaternion.Euler(up - swing * 0.8f, 0, 5f);
+            _foreR.localRotation = Waving ? Quaternion.Euler(-12f, 0, wave) : Quaternion.Euler(bend, 0, 0);
         }
 
         static float Ease(float from, float to, float x) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, x));

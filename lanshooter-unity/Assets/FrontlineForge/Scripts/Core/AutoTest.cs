@@ -44,6 +44,7 @@ namespace FF
                 float fps = (Time.frameCount - frames) / (Time.time - t);
                 var top = string.Join(", ", g.Roster.Values.OrderByDescending(e => e.Kills).Take(4).Select(e => $"{e.Name} {e.Kills}/{e.Deaths}"));
                 Debug.Log($"[Test] {fps:0} fps, traagste frame {worst * 1000f:0} ms, hp {g.Hp}, armor {g.Armor}, wapen {g.Player?.WeaponId ?? "dood"}. {top}");
+                if (!Modes.Arena) Debug.Log($"[Test] Stand {g.TeamScores[0]}-{g.TeamScores[1]}. Doelen: " + string.Join(", ", g.Goals.Items.Select(i => $"{i.Kind} team {i.Team} {i.State} {i.Progress:0.0}")));
                 frames = Time.frameCount; t = Time.time; worst = 0;
                 Shot(dir, n++.ToString("00"));
             }
