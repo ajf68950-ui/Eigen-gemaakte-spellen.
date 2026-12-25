@@ -20,6 +20,7 @@ namespace FF
         const float WALL_H = 3.0f;     // GOK: plafondhoogte staat niet op de tekening
         const float PARAPET_H = 3.5f;
         const float DOOR_H = 2.15f;
+        const float PENDANT_DROP = 0.5f; // onderkant lamp op 2,3 m: boven ieders hoofd en uit het zicht
         const float DOOR = 1.2f;       // GOK: deuren 1,2 m breed voor doorloop
         const float SILL = 0.9f;
         const float WIN_TOP = 2.35f;
@@ -88,7 +89,6 @@ namespace FF
         // Leeg: op verzoek van Aljan zijn de buitendeuren open, zodat je om het pand heen kunt.
         static readonly (bool h, float a0, float a1, float c, float w)[] ClosedDoors =
             new (bool h, float a0, float a1, float c, float w)[0];
-        static readonly float[] GlassDoorWalls = { 15.95f, 18.67f, 16.35f, 10.40f, 18.90f, 51.28f };
 
         struct Room { public float X0, Z0, X1, Z1; public string Floor; public Vector2[] Lamps; }
         static Room R(float x0, float z0, float x1, float z1, string floor, params float[] lamps)
@@ -371,8 +371,6 @@ namespace FF
         void BuildWall(bool horizontal, Wall w)
         {
             float thick = w.A1 - w.A0;
-            bool glassDoors = false;
-            foreach (var g in GlassDoorWalls) if (Mathf.Approximately(w.A0, g)) glassDoors = true;
 
             var gaps = new List<(float g0, float g1, int side)>();
             foreach (var d in w.Doors)
@@ -425,7 +423,7 @@ namespace FF
             foreach (var g in gaps)
             {
                 WallVisual(horizontal, w.A0, w.A1, g.g0, g.g1, DOOR_H, top, w.Out, false);
-                BuildDoor(horizontal, w.A0, w.A1, g.g0, g.g1, g.side, glassDoors);
+                BuildDoorFrame(horizontal, w.A0, w.A1, g.g0, g.g1);
             }
         }
 
@@ -561,40 +559,14 @@ namespace FF
             Props.Radiator(_k, T(pos.x, pos.y, yaw), Mathf.Min(1.2f, b1 - b0 - 0.2f));
         }
 
-        void BuildDoor(bool horizontal, float a0, float a1, float g0, float g1, int side, bool glass)
+        void BuildDoorFrame(bool horizontal, float a0, float a1, float g0, float g1)
         {
             float fa0 = a0 - 0.02f, fa1 = a1 + 0.02f;
             WBox(horizontal, fa0, fa1, g0, g0 + 0.05f, 0f, DOOR_H, "frame", 1);
             WBox(horizontal, fa0, fa1, g1 - 0.05f, g1, 0f, DOOR_H, "frame", 1);
             WBox(horizontal, fa0, fa1, g0, g1, DOOR_H - 0.05f, DOOR_H, "frame", 1);
-            float width = g1 - g0 - 0.1f;
-            bool dbl = width > 1.4f;
-            float leaf = dbl ? width / 2f : width;
-            float face = side > 0 ? a1 : a0;
-            var hinges = new List<(float hb, int along)> { (g0 + 0.05f, 1) };
-            if (dbl) hinges.Add((g1 - 0.05f, -1));
-            string mat = glass ? "door" : "door_wood";
-            foreach (var h in hinges)
-            {
-                float l0 = side > 0 ? face : face - leaf;
-                float l1 = side > 0 ? face + leaf : face;
-                float b0 = h.hb + (h.along > 0 ? 0f : -0.04f);
-                float b1 = h.hb + (h.along > 0 ? 0.04f : 0f);
-                if (horizontal)
-                {
-                    PBox(b0, l0, b1, l1, 0.02f, DOOR_H - 0.03f, mat, 1);
-                    if (glass) PBox(b0 - 0.002f, l0 + 0.1f, b1 + 0.002f, l1 - 0.1f, 0.4f, DOOR_H - 0.2f, "glass", 1);
-                    float hz = side > 0 ? l1 - 0.08f : l0 + 0.08f;
-                    _k.Model(T((b0 + b1) / 2f, hz, 90f, 1.02f) * MapKit.Rot(Vector3.up, side > 0 ? Mathf.PI : 0f), "doorhandle", 2);
-                }
-                else
-                {
-                    PBox(l0, b0, l1, b1, 0.02f, DOOR_H - 0.03f, mat, 1);
-                    if (glass) PBox(l0 + 0.1f, b0 - 0.002f, l1 - 0.1f, b1 + 0.002f, 0.4f, DOOR_H - 0.2f, "glass", 1);
-                    float hx = side > 0 ? l1 - 0.08f : l0 + 0.08f;
-                    _k.Model(T(hx, (b0 + b1) / 2f, 0f, 1.02f) * MapKit.Rot(Vector3.up, side > 0 ? 0f : Mathf.PI), "doorhandle", 2);
-                }
-            }
+            // Alleen het kozijn: openstaande deuren hadden geen botsing, staken de gang en de
+            // kamers in en benamen het zicht (weggehaald op verzoek van Aljan).
         }
 
         void BuildClosedDoor(bool horizontal, float a0, float a1, float c, float w)
@@ -653,7 +625,7 @@ namespace FF
             _k.Cyl(ct, new Vector3(0, WALL_H + 0.102f, 0), ROUND_R, ROUND_R, 0.2f, "ceiling", 0, 24);
             _k.Cyl(ct, new Vector3(0, WALL_H + 0.248f, 0), ROUND_R, ROUND_R, 0.1f, "gravel", 0, 24);
             Props.RoundTable(_k, T(RoundCenter.x, RoundCenter.y + 0.9f), 0.75f);
-            Props.Pendant(_k, T(RoundCenter.x, RoundCenter.y + 0.9f), WALL_H, 1.1f);
+            Props.Pendant(_k, T(RoundCenter.x, RoundCenter.y + 0.9f), WALL_H, PENDANT_DROP);
         }
 
         void BuildToilets()
@@ -675,7 +647,6 @@ namespace FF
                 PBox(32.80f, z0, 32.84f, zc - 0.35f, 0.15f, 2.1f, "door", 1, true);
                 PBox(32.80f, zc + 0.35f, 32.84f, z1, 0.15f, 2.1f, "door", 1, true);
                 PBox(32.80f, zc - 0.35f, 32.84f, zc + 0.35f, 1.98f, 2.1f, "door", 1);
-                PBox(32.84f, zc + 0.33f, 33.5f, zc + 0.35f, 0.15f, 1.98f, "door", 1);
                 Props.Toilet(_k, T(34.26f, zc, -90));
             }
             foreach (var z in new[] { 15.4f, 16.3f, 17.2f }) Props.Sink(_k, T(31.19f + 0.25f, z, 90));
@@ -695,6 +666,14 @@ namespace FF
                 PBox(l.x0, l.z0, l.x1, l.z1, 0.0f, 1.04f, "wood_dark", 1, true);
                 PBox(l.x0 - 0.05f, l.z0 - 0.05f, l.x1 + 0.05f, l.z1 + 0.05f, 1.04f, 1.1f, "granite", 1);
                 PBox(l.x0 - 0.01f, l.z0 - 0.01f, l.x1 + 0.01f, l.z1 + 0.01f, 0.0f, 0.08f, "trim", 1);
+                for (int n = 0; n < 3; n++) // beugels waar de voetsteun op rust
+                {
+                    float f = 0.1f + 0.4f * n;
+                    float bx = Mathf.Lerp(l.x0, l.x1, f), bz = Mathf.Lerp(l.z0, l.z1, f);
+                    if (l.foot == "x-") PBox(l.x0 - 0.12f, bz - 0.01f, l.x0, bz + 0.01f, 0.2f, 0.22f, "chrome", 2);
+                    else if (l.foot == "x+") PBox(l.x1, bz - 0.01f, l.x1 + 0.12f, bz + 0.01f, 0.2f, 0.22f, "chrome", 2);
+                    else PBox(bx - 0.01f, l.z1, bx + 0.01f, l.z1 + 0.12f, 0.2f, 0.22f, "chrome", 2);
+                }
                 switch (l.foot)
                 {
                     case "x-": _k.Cyl(MapKit.Move(W(l.x0 - 0.12f, (l.z0 + l.z1) / 2f, 0.22f)) * MapKit.Rot(Vector3.right, Mathf.PI / 2f), Vector3.zero, 0.025f, 0.025f, l.z1 - l.z0, "chrome", 1, 8); break;
@@ -717,7 +696,7 @@ namespace FF
             Props.Keg(_k, T(46.85f, 13.0f));
             Props.Bin(_k, T(48.1f, 13.3f));
             foreach (var p in new[] { new Vector2(45.5f, 13.4f), new Vector2(45.5f, 15.4f), new Vector2(46.9f, 16.46f), new Vector2(48.75f, 15.6f) })
-                Props.Pendant(_k, T(p.x, p.y), WALL_H, 0.9f);
+                Props.Pendant(_k, T(p.x, p.y), WALL_H, PENDANT_DROP);
             Props.Kitchen(_k, T(49.4f, 10.6f + 0.3f, 0), 3.0f);
             Props.Fridge(_k, T(50.95f, 12.2f, -90));
             foreach (var b in new[] { new Vector2(41.4f, 43.1f), new Vector2(43.6f, 47.2f), new Vector2(47.7f, 51.28f) })
@@ -731,7 +710,7 @@ namespace FF
                 Props.Table(_k, T(x, 19.15f), 1.2f, 0.7f, 0.75f, "wood_dark", "black");
                 Props.Chair(_k, T(x - 0.3f, 18.45f, 0), "wood_dark", "black");
                 Props.Chair(_k, T(x + 0.3f, 18.45f, 0), "wood_dark", "black");
-                Props.Pendant(_k, T(x, 19.15f), WALL_H, 1.1f);
+                Props.Pendant(_k, T(x, 19.15f), WALL_H, PENDANT_DROP);
             }
             foreach (var st in new[] { new Vector2(37.2f, 13.0f), new Vector2(38.8f, 14.8f), new Vector2(37.0f, 16.6f) })
             {
@@ -743,8 +722,8 @@ namespace FF
             Props.Keg(_k, T(39.7f, 17.9f));
             Props.Keg(_k, T(39.45f, 17.45f));
             Props.Crate(_k, T(39.5f, 18.75f), new Vector3(0.9f, 0.7f, 0.6f));
-            Props.Plant(_k, T(35.6f, 11.2f), 1.2f);
-            Props.Plant(_k, T(50.9f, 18.9f), 1.0f);
+            Props.Plant(_k, T(35.75f, 11.45f), 0.9f);
+            Props.Plant(_k, T(50.6f, 18.9f), 0.7f);
         }
 
         // ------------------------------------------------------------ inrichting
@@ -756,8 +735,7 @@ namespace FF
             Props.Lockers(k, T(0.57f, 4.4f, 90), 14);
             Props.Crate(k, T(3.1f, 7.2f), new Vector3(0.9f, 0.9f, 0.9f));
             Props.BoxCarton(k, T(4.6f, 7.7f, 10), new Vector3(0.5f, 0.4f, 0.4f));
-            Props.CoatRack(k, T(5.9f, 7.9f));
-            Props.Plant(k, T(5.8f, 0.8f));
+            Props.Plant(k, T(5.6f, 1.1f), 0.8f);
             // Grote zaal
             foreach (var tc in new[] { new Vector2(9.7f, 2.7f), new Vector2(13.5f, 2.7f), new Vector2(9.7f, 5.5f), new Vector2(13.5f, 5.5f) })
             {
@@ -771,8 +749,8 @@ namespace FF
             Props.Bookshelf(k, T(8.0f, 0.32f + 0.18f, 0), 2.0f);
             Props.Bookshelf(k, T(11.4f, 0.32f + 0.18f, 0), 1.6f);
             Props.Cabinet(k, T(18.25f, 4.0f, -90), 3.0f, 0.9f, 0.6f, "wood_white", "wood");
-            Props.Plant(k, T(7.1f, 7.8f));
-            Props.Plant(k, T(18.0f, 0.9f));
+            Props.Plant(k, T(7.4f, 7.65f), 0.8f);
+            Props.Plant(k, T(17.8f, 1.1f), 0.8f);
             Props.Bin(k, T(17.9f, 7.9f));
             // Kamer 3
             Props.DeskPc(k, T(25.5f, 0.32f + 0.38f, 0), 1.6f);
@@ -787,7 +765,7 @@ namespace FF
             }
             Props.Sofa(k, T(19.35f, 6.2f, 90), 2.0f, "fabric_grey");
             Props.Bookshelf(k, T(21.5f, 0.32f + 0.18f, 0), 1.6f);
-            Props.Plant(k, T(23.9f, 4.0f));
+            Props.Plant(k, T(23.9f, 4.0f), 0.9f);
             // Kamer 4
             foreach (var x in new[] { 28.0f, 29.95f })
             {
@@ -796,7 +774,7 @@ namespace FF
             }
             Props.Copier(k, T(27.5f, 7.4f, 90));
             Props.Cabinet(k, T(30.6f, 5.0f, -90), 1.5f, 1.95f, 0.45f);
-            Props.Plant(k, T(30.4f, 7.9f), 0.9f);
+            Props.Plant(k, T(30.15f, 7.65f), 0.8f);
             // Kantoor
             foreach (var x in new[] { 32.4f, 34.4f })
             {
@@ -811,7 +789,7 @@ namespace FF
             Props.Cabinet(k, T(34.55f, 6.05f, 90), 1.5f, 1.5f, 0.5f);
             Props.DeskPc(k, T(35.9f, 7.62f, 180), 1.6f);
             Props.OfficeChair(k, T(35.9f, 6.8f, 0));
-            Props.Plant(k, T(38.6f, 7.8f), 1.1f);
+            Props.Plant(k, T(38.35f, 7.6f), 0.8f);
             // Vergaderkamer
             Props.Table(k, T(41.3f, 3.8f, 90), 2.4f, 1.1f);
             foreach (var dz in new[] { -0.75f, 0.0f, 0.75f })
@@ -819,7 +797,7 @@ namespace FF
                 Props.Chair(k, T(40.5f, 3.8f + dz, 90), "fabric_grey");
                 Props.Chair(k, T(42.1f, 3.8f + dz, -90), "fabric_grey");
             }
-            Props.Plant(k, T(39.9f, 7.8f));
+            Props.Plant(k, T(40.15f, 7.6f), 0.8f);
             // Kamer 7
             Props.Bookshelf(k, T(45.4f, 0.32f + 0.18f, 0), 3.4f);
             Props.BoxCarton(k, T(44.2f, 2.2f, 15), new Vector3(0.5f, 0.4f, 0.4f));
@@ -833,10 +811,9 @@ namespace FF
             // (Palen midden in de gang en voor kamer 7 weggehaald op verzoek van Aljan.)
             Props.ParkBench(k, T(10.6f, 12.0f, 180));
             Props.ParkBench(k, T(22.0f, 8.95f, 0));
-            Props.Plant(k, T(15.5f, 8.9f), 1.1f);
-            Props.Plant(k, T(30.4f, 12.0f), 1.1f);
-            Props.Plant(k, T(46.9f, 10.0f), 1.1f);
-            Props.CoatRack(k, T(27.5f, 12.0f));
+            Props.Plant(k, T(15.25f, 9.1f), 0.7f);
+            Props.Plant(k, T(30.2f, 11.75f), 0.7f);
+            Props.Plant(k, T(46.9f, 9.8f), 0.7f);
             Props.Bin(k, T(19.2f, 8.85f));
             // Linker kolom
             Props.DeskPc(k, T(0.32f + 0.38f, 12.6f, 90), 1.4f);
@@ -861,7 +838,7 @@ namespace FF
             Props.Bookshelf(k, T(14.4f, 19.3f, -90), 1.6f);
             Props.Crate(k, T(12.6f, 16.6f), new Vector3(1.0f, 1.0f, 1.0f));
             Props.Crate(k, T(12.7f, 16.7f, 0, 1.0f), new Vector3(0.7f, 0.6f, 0.7f));
-            Props.Plant(k, T(7.1f, 20.0f));
+            Props.Plant(k, T(7.4f, 19.75f), 0.8f);
             // Kamer 9: computerlokaal
             foreach (var z in new[] { 14.0f, 15.8f, 17.6f })
             {
@@ -874,7 +851,7 @@ namespace FF
             Props.Sofa(k, T(19.35f, 16.5f, 90), 2.2f, "fabric_green");
             Props.Sofa(k, T(21.9f, 15.2f, -90), 1.0f, "fabric_green");
             Props.RoundTable(k, T(20.6f, 16.5f), 0.45f, 0.45f, "wood_dark");
-            Props.Plant(k, T(22.2f, 13.0f));
+            Props.Plant(k, T(21.9f, 13.2f), 0.8f);
             // Kamer 11
             Props.Table(k, T(24.8f, 16.0f), 1.6f, 0.9f);
             foreach (var dx in new[] { -0.4f, 0.4f })
@@ -887,7 +864,6 @@ namespace FF
             // Sas
             PBox(27.6f, 17.3f, 30.3f, 18.5f, 0.0f, 0.02f, "carpet", 1);
             Props.ParkBench(k, T(27.4f, 17.6f, 90));
-            Props.CoatRack(k, T(30.4f, 15.9f));
         }
 
         /// <summary>
