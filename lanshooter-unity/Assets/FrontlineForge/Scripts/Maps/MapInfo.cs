@@ -88,7 +88,7 @@ namespace FF
             Root = Object.Instantiate(_prefab);
             Root.name = "Map_" + Id;
             KillY = _info.KillY;
-            Spawns[0].Clear(); Spawns[1].Clear(); BotPoints.Clear();
+            Spawns[0].Clear(); Spawns[1].Clear(); BotPoints.Clear(); Survivors.Clear(); RescueZones.Clear();
             foreach (var m in Root.GetComponentsInChildren<MapMarker>(true))
             {
                 var t = m.transform;
@@ -98,6 +98,8 @@ namespace FF
                     case MapMarker.Kind.SpawnTeam2: Spawns[1].Add((t.position, t.eulerAngles.y)); break;
                     case MapMarker.Kind.BotPoint: BotPoints.Add(t.position); break;
                     case MapMarker.Kind.Spectator: SpectatorStart = t.position; break;
+                    case MapMarker.Kind.Survivor: Survivors.Add((t.position, t.eulerAngles.y, m.Item == "" ? "zit" : m.Item.Trim().ToLowerInvariant())); break;
+                    case MapMarker.Kind.Rescue: RescueZones.Insert(MapMarker.TeamOf(m.Item) == 1 ? 0 : RescueZones.Count, (t.position, MapMarker.RadiusOf(m.Item))); break;
                 }
             }
             if (visuals) Root.GetComponent<MapInfo>().ApplyEnvironment();
