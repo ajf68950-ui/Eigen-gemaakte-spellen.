@@ -41,7 +41,9 @@ for q in keep:
 def pack(d):
     it=[]
     for i,(w,h,_,_,ins) in enumerate(R):
-        s=d if ins else d*.42; W_,H_=max(2,min(RES-4,math.ceil(w*s)+1)),max(2,min(RES-4,math.ceil(h*s)+1)); it.append((i,W_,H_))
+        s=d if ins else d*.42; W_,H_=max(2,min(RES-4,math.ceil(w*s)+1)),max(2,min(RES-4,math.ceil(h*s)+1))
+        if max(w,h)>120: W_=H_=8   # grasland tot de horizon: grove lichtkaart is genoeg
+        it.append((i,W_,H_))
     it.sort(key=lambda t:(-min(t[1:]),-max(t[1:]))); x=y=sh=1; pos={}
     for i,w,h in it:
         rot=h>w; w,h=(h,w) if rot else (w,h)
