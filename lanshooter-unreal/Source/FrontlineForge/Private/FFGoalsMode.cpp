@@ -760,6 +760,8 @@ void AFFGoalsMode::AddBot(uint8 Team)
 		break;
 	}
 	PS->SetIsABot(true);
+	// Unreal geeft bots geen nummer, en daar hangt hun taak in Vlaggenroof van af (nummer % 4)
+	PS->SetPlayerId(100000 * Team + ++BotNr[Team - 1]);
 	PS->SetPlayerName(Name.IsEmpty() ? FString::Printf(TEXT("Bot %d"), Bots.Num() + 1) : Name);
 	PS->Team = Team;
 	PS->WeaponId = Guns[FMath::RandHelper(UE_ARRAY_COUNT(Guns))];

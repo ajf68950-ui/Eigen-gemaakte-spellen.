@@ -119,6 +119,7 @@ private:
 	FBase Bases[2];
 	FName Mode;
 	int32 BotsWanted = 0;
+	int32 BotNr[2] = { 0, 0 };                   // laatst uitgedeelde nummer per team
 	int32 WaitFrames = 5;                        // tot de map er echt is
 	bool bMapReady = false;
 	double NextBalance = 0.0, NextLost = 0.0, NextZonePoint = 0.0;
