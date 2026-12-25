@@ -1,6 +1,7 @@
 #include "FFPlayerController.h"
 #include "FFGameMode.h"
 #include "FFGameState.h"
+#include "FFGoalState.h"
 #include "FFPlayerState.h"
 #include "FFGameInstance.h"
 #include "FFCharacter.h"
@@ -14,6 +15,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 void AFFPlayerController::BeginPlay()
 {
@@ -61,6 +64,16 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 	const bool bPlaying = GetPawn() && GetPawn()->IsA<AFFCharacter>();
 	// Overdrive kent geen team- of wapenkeuze: meteen spelen
 	if (Screen == EFFScreen::Prematch && GetWorld()->GetGameState<AFFOverdriveState>()) ShowScreen(EFFScreen::None);
+#if !UE_BUILD_SHIPPING
+	// Zelftest van de teammodi: zelf een team en wapen kiezen
+	static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("odtest"));
+	if (bTest && Screen == EFFScreen::Prematch && GetWorld()->GetGameState<AFFGoalState>())
+	{
+		ServerRequestTeam(1);
+		ServerRequestLoadout("rifle");
+		ShowScreen(EFFScreen::None);
+	}
+#endif
 	if (bPlaying)
 	{
 		SpectateTarget.Reset();

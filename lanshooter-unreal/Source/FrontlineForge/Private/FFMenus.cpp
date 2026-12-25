@@ -2,6 +2,8 @@
 #include "FFPlayerController.h"
 #include "FFGameInstance.h"
 #include "FFGameState.h"
+#include "FFGoals.h"
+#include "FFGoalState.h"
 #include "FFOverdrive.h"
 #include "FFOverdriveState.h"
 #include "FFPlayerState.h"
@@ -193,7 +195,12 @@ TSharedRef<SWidget> SFFMainMenu::BuildHome()
 			[O]() { UFFGameInstance* G = GI(O); return G ? G->CurrentMapName() : FText(); },
 			[O](int32 D) { if (UFFGameInstance* G = GI(O)) G->StepMap(D); }) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("play", "Spelen"), FSimpleDelegate::CreateLambda([O]() { if (UFFGameInstance* G = GI(O)) G->PlaySolo(); })) ]
-		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("overdrive", "Overdrive tegen bots"), FSimpleDelegate::CreateLambda([O]() { if (UFFGameInstance* G = GI(O)) G->PlayOverdrive(7); })) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 2)[ OptionRow(LOCTEXT("mode", "Modus"),
+			[O]() { UFFGameInstance* G = GI(O); return G ? FText::FromString(G->CurrentMode().Name) : FText(); },
+			[O](int32 D) { if (UFFGameInstance* G = GI(O)) G->StepMode(D); }) ]
+		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).WidthOverride(470.f).HeightOverride(44.f)
+			[ LabelDyn([O]() { UFFGameInstance* G = GI(O); return G ? FText::FromString(G->CurrentMode().Info) : FText(); }, 14, FLinearColor(0.6f, 0.6f, 0.58f)) ] ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)[ FFUI::Button(LOCTEXT("bots", "Deze modus spelen tegen bots"), FSimpleDelegate::CreateLambda([O]() { if (UFFGameInstance* G = GI(O)) G->PlayBots(); })) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("mp", "Multiplayer"), FSimpleDelegate::CreateLambda([this]() { Page(1); })) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("char", "Karakter"), FSimpleDelegate::CreateLambda([this]() { Page(2); })) ]
 		+ SVerticalBox::Slot().AutoHeight()[ FFUI::Button(LOCTEXT("set", "Instellingen"), FSimpleDelegate::CreateLambda([this]() { Page(3); })) ]
@@ -412,6 +419,15 @@ void SFFPrematch::Construct(const FArguments& Args)
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 14)[ FFUI::Title(LOCTEXT("pickteam", "KIES JE TEAM"), 34) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(6, 0, 6, 8)
+					[
+						LabelDyn([O]()
+						{
+							// Leeg in de gewone teammodus
+							const AFFGoalState* GS = O.IsValid() && O->GetWorld() ? O->GetWorld()->GetGameState<AFFGoalState>() : nullptr;
+							return GS ? FText::FromString(GS->Info().Name + TEXT(": ") + GS->Info().Info) : FText();
+						}, 16, FFUI::Accent)
+					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
 						SNew(SHorizontalBox)

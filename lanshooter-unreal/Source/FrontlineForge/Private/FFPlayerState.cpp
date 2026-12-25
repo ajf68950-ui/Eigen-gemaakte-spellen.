@@ -13,6 +13,7 @@ void AFFPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AFFPlayerState, Headshots);
 	DOREPLIFETIME(AFFPlayerState, DamageDealt);
 	DOREPLIFETIME(AFFPlayerState, DamageTaken);
+	DOREPLIFETIME(AFFPlayerState, Goals);
 }
 
 void AFFPlayerState::CopyProperties(APlayerState* PlayerState)
@@ -36,6 +37,6 @@ void AFFPlayerState::OnRep_Look()
 
 void AFFPlayerState::ResetStats()
 {
-	Kills = Deaths = Headshots = DamageDealt = DamageTaken = 0;
+	Kills = Deaths = Headshots = DamageDealt = DamageTaken = Goals = 0;
 	SetScore(0.f);
 }

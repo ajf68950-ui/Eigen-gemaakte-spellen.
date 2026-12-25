@@ -44,7 +44,9 @@ public:
 
 protected:
 	virtual void SpawnPlayer(AController* C);
-	void RespawnLater(AController* C);
+	virtual void RespawnLater(AController* C);
+	/** Tellen uitgeschakelde tegenstanders mee voor de teamscore? */
+	virtual bool KillsScore() const { return true; }
 	virtual void StartRound();
 	void EndRound(uint8 Winner);
 	virtual void CheckRoundTimer();

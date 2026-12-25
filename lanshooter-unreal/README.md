@@ -48,7 +48,7 @@ zet dan "Y-as omkeren" aan in Instellingen.
 
 ## Overdrive
 Snelle modus, ieder voor zich: wapens, leven, pantser en powerups liggen in de map. De teammodus blijft gewoon bestaan.
-- Hoofdmenu: **Overdrive tegen bots** (vrienden kunnen meedoen op jouw IP), of `Scripts\Test-Overdrive-in-editor.bat`.
+- Hoofdmenu: **Modus** op Overdrive en dan **Deze modus spelen tegen bots** (vrienden kunnen meedoen op jouw IP), of `Scripts\Test-Overdrive-in-editor.bat`.
 - Wapens: 1 t/m 6, muiswiel, Q/E, LB/RB of X. Springen vasthouden = vaart houden. Geen sprinten, hurken, liggen, leunen of herladen.
 - 30 frags of 10 minuten. Bij gelijke stand wint de volgende frag. Esc / Start: menu met uitleg, en meedoen of toekijken.
 - Powerups (30 s): Drieklapper (3x schade), Turbo, Schim (bijna onzichtbaar), Bolwerk (minder schade), Oplader (leven loopt op tot 200).
@@ -57,6 +57,21 @@ Snelle modus, ieder voor zich: wapens, leven, pantser en powerups liggen in de m
 - Server: achter de mapnaam `?game=/Script/FrontlineForge.FFOverdriveMode?Bots=7?Frags=30?Minutes=10`, of `LANSHOOTER_MODE=overdrive`
   met `LANSHOOTER_BOTS`, `LANSHOOTER_FRAG_LIMIT` en `LANSHOOTER_ROUND_MINUTES`.
 - Getallen: `FFOverdrive.h/.cpp`. Regels: `FFOverdriveMode`. Speler: `FFArena`. Beeld en geluid: `FFOverdriveFx`. HUD: `FFOverdriveHUD.cpp`.
+
+## Redding, Vlaggenroof, Zones en Laatste Team
+Vier teammodi met een doel, met bots. Kies ze in het hoofdmenu bij **Modus**, of start `Scripts\Test-modus-in-editor.bat redding`
+(of `vlag`, `zones`, `laatste`). Zelfde regels en getallen als in de Unity- en Godot-versie, en ze werken op alle maps.
+- **Redding**: zoek vermiste mensen (ze roepen en zwaaien), blijf er even bij en breng ze naar jullie ophaalpunt. Maximaal 2 tegelijk. Tot 7.
+- **Vlaggenroof**: pak de vlag van de ander en breng hem naar je eigen vlag, die dan thuis moet staan. Tot 3.
+- **Zones**: sta met meer mensen dan de ander in zone A, B of C. Elke zone levert punten op. Tot 150.
+- **Laatste Team**: een leven per ronde. Het team dat overblijft wint de ronde. Tot 4 rondes.
+- Eigen plekken: zet in het level een Target Point met Actor Tags. Zonder zulke punten kiest de server zelf plekken.
+  - vermiste: `Survivor` en een houding (`zit`, `lig` of `hurk`), de pijl is de kijkrichting
+  - ophaalpunt en vlag: `Rescue`, `Team1` of `Team2`, en eventueel de straal in meters (bijvoorbeeld `2.5`)
+  - zone: `Zone` en `A`, `B` of `C`
+- Server: achter de mapnaam `?game=/Script/FrontlineForge.FFGoalsMode?Mode=redding?Bots=11?Score=7?Minutes=10`, of `LANSHOOTER_MODE=redding`
+  met `LANSHOOTER_BOTS`, `LANSHOOTER_SCORE_LIMIT` en `LANSHOOTER_ROUND_MINUTES`.
+- Getallen: `FFGoals.h/.cpp`. Regels en bots: `FFGoalsMode`. Modellen: `FFGoal`. Stand: `FFGoalState`. HUD: `FFGoalHUD.cpp`.
 
 ## Servers
 - **Zelf hosten** (geen extra installatie): Hoofdmenu → Spelen of Multiplayer → "Zelf hosten".

@@ -1,6 +1,7 @@
 #include "FFHUD.h"
 #include "FFCharacter.h"
 #include "FFGameState.h"
+#include "FFGoalState.h"
 #include "FFOverdriveState.h"
 #include "FFPlayerState.h"
 #include "FFPlayerController.h"
@@ -44,7 +45,9 @@ void AFFHUD::DrawHUD()
 	}
 	else if (C && C->bDead)
 	{
-		Txt(TEXT("Je bent uitgeschakeld - zo terug op het veld"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, FLinearColor(1, 0.4f, 0.35f), 1.4f, true);
+		const AFFGoalState* Goals = Cast<AFFGoalState>(GS);
+		const bool bWait = Goals && Goals->Mode == FFGoals::LastTeam && Goals->GetPhase() != EFFGoalPhase::Warmup;
+		Txt(bWait ? TEXT("Je bent uitgeschakeld - volgende ronde doe je weer mee") : TEXT("Je bent uitgeschakeld - zo terug op het veld"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, FLinearColor(1, 0.4f, 0.35f), 1.4f, true);
 	}
 	else
 	{
@@ -61,6 +64,7 @@ void AFFHUD::DrawHUD()
 
 	DrawTop(GS);
 	DrawKillFeed(GS);
+	if (AFFGoalState* Goals = Cast<AFFGoalState>(GS)) DrawGoals(PC, Goals);
 
 	double MsgTime;
 	const FString& Msg = PC->GetLastMessage(MsgTime);
@@ -149,10 +153,11 @@ void AFFHUD::DrawTop(AFFGameState* GS)
 	const float CX = Canvas->ClipX * 0.5f;
 	DrawRect(FLinearColor(0, 0, 0, 0.55f), CX - 260 * S, 16 * S, 520 * S, 46 * S);
 	Txt(FString::Printf(TEXT("%s  %d"), *GS->Team1Name, GS->Team1Score), CX - 95 * S, 24 * S, Team1Col, 1.1f, true);
-	const int32 T = FMath::CeilToInt(GS->GetRemainingTime());
+	const AFFGoalState* Goals = Cast<AFFGoalState>(GS);
+	const int32 T = Goals && Goals->GetPhase() != EFFGoalPhase::Running ? 0 : FMath::CeilToInt(GS->GetRemainingTime());
 	Txt(FString::Printf(TEXT("%d:%02d"), T / 60, T % 60), CX, 24 * S, FLinearColor::White, 1.1f, true);
 	Txt(FString::Printf(TEXT("%d  %s"), GS->Team2Score, *GS->Team2Name), CX + 95 * S, 24 * S, Team2Col, 1.1f, true);
-	Txt(FString::Printf(TEXT("eerste naar %d kills"), GS->ScoreLimit), CX, 64 * S, FLinearColor(0.7f, 0.7f, 0.65f), 0.7f, true);
+	Txt(Goals ? FString::Printf(TEXT("%s, tot %d"), *Goals->Info().Name, GS->ScoreLimit) : FString::Printf(TEXT("eerste naar %d kills"), GS->ScoreLimit), CX, 64 * S, FLinearColor(0.7f, 0.7f, 0.65f), 0.7f, true);
 }
 
 void AFFHUD::DrawKillFeed(AFFGameState* GS)
@@ -178,7 +183,10 @@ void AFFHUD::DrawScoreboard(AFFGameState* GS)
 	float Y = 150.f * S;
 	DrawRect(FLinearColor(0.01f, 0.01f, 0.01f, 0.82f), X0, Y, W, 760.f * S);
 	Y += 14.f * S;
-	const TCHAR* Cols[] = { TEXT("Naam"), TEXT("Kills"), TEXT("Doden"), TEXT("Headshots"), TEXT("Schade gedaan"), TEXT("Schade gehad"), TEXT("Score"), TEXT("Ping") };
+	const AFFGoalState* Goals = Cast<AFFGoalState>(GS);
+	const TCHAR* Point = TEXT("Headshots");
+	if (Goals) Point = Goals->Mode == FFGoals::Rescue ? TEXT("Gered") : (Goals->Mode == FFGoals::Flag ? TEXT("Vlaggen") : (Goals->Mode == FFGoals::Zones ? TEXT("Zones") : TEXT("Overleefd")));
+	const TCHAR* Cols[] = { TEXT("Naam"), TEXT("Kills"), TEXT("Doden"), Point, TEXT("Schade gedaan"), TEXT("Schade gehad"), TEXT("Score"), TEXT("Ping") };
 	const float ColX[] = { 0, 330, 410, 500, 620, 770, 910, 1000 };
 	for (uint8 Team : { (uint8)1, (uint8)2, (uint8)0 })
 	{
@@ -187,7 +195,7 @@ void AFFHUD::DrawScoreboard(AFFGameState* GS)
 		if (Team == 0 && List.Num() == 0) continue;
 		List.Sort([](const AFFPlayerState& A, const AFFPlayerState& B) { return A.GetScore() > B.GetScore(); });
 		const FString Header = Team == 0 ? FString(TEXT("Toeschouwers"))
-			: FString::Printf(TEXT("%s   %d kills   (%d/12)"), *GS->GetTeamName(Team), Team == 1 ? GS->Team1Score : GS->Team2Score, List.Num());
+			: FString::Printf(TEXT("%s   %d %s   (%d/12)"), *GS->GetTeamName(Team), Team == 1 ? GS->Team1Score : GS->Team2Score, Goals ? TEXT("punten") : TEXT("kills"), List.Num());
 		Txt(Header, X0 + 20 * S, Y, TeamColor(Team), 1.1f);
 		Y += 30.f * S;
 		if (Team != 0)
@@ -205,7 +213,7 @@ void AFFHUD::DrawScoreboard(AFFGameState* GS)
 			}
 			else
 			{
-				const FString V[] = { P->GetPlayerName(), FString::FromInt(P->Kills), FString::FromInt(P->Deaths), FString::FromInt(P->Headshots),
+				const FString V[] = { P->GetPlayerName(), FString::FromInt(P->Kills), FString::FromInt(P->Deaths), FString::FromInt(Goals ? P->Goals : P->Headshots),
 					FString::FromInt(P->DamageDealt), FString::FromInt(P->DamageTaken), FString::FromInt((int32)P->GetScore()), FString::FromInt(FMath::RoundToInt(P->GetPingInMilliseconds())) };
 				for (int32 i = 0; i < 8; i++) Txt(V[i], X0 + (20 + ColX[i]) * S, Y, bMe ? Orange : FLinearColor(0.9f, 0.9f, 0.88f), 0.8f);
 			}

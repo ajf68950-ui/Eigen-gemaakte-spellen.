@@ -211,6 +211,8 @@ void AFFGameMode::RespawnLater(AController* C)
 	GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Weak]()
 	{
 		AFFGameState* GS = GetGameState<AFFGameState>();
+		const AFFCharacter* Body = Weak.IsValid() ? Cast<AFFCharacter>(Weak->GetPawn()) : nullptr;
+		if (Body && !Body->bDead) return;             // staat al weer in het veld (nieuwe ronde)
 		if (Weak.IsValid() && GS && GS->WinnerTeam == 0) SpawnPlayer(Weak.Get());
 	}), RespawnDelay, false);
 }
@@ -226,7 +228,7 @@ void AFFGameMode::OnPlayerKilled(AController* Victim, AController* Killer, FName
 		KPS->Kills++;
 		if (bHeadshot) KPS->Headshots++;
 		KPS->SetScore(KPS->GetScore() + (bHeadshot ? 150.f : 100.f));   // score: kill 100, headshot +50
-		if (GS && GS->WinnerTeam == 0)
+		if (GS && GS->WinnerTeam == 0 && KillsScore())
 		{
 			if (KPS->Team == 1) GS->Team1Score++;
 			if (KPS->Team == 2) GS->Team2Score++;
@@ -242,7 +244,7 @@ void AFFGameMode::OnPlayerKilled(AController* Victim, AController* Killer, FName
 		E.KillerTeam = KPS ? KPS->Team : 0;
 		E.VictimTeam = VPS ? VPS->Team : 0;
 		GS->MulticastKill(E);
-		if (GS->WinnerTeam == 0 && (GS->Team1Score >= ScoreLimit || GS->Team2Score >= ScoreLimit))
+		if (KillsScore() && GS->WinnerTeam == 0 && (GS->Team1Score >= ScoreLimit || GS->Team2Score >= ScoreLimit))
 		{
 			EndRound(GS->Team1Score >= ScoreLimit ? 1 : 2);
 			return;

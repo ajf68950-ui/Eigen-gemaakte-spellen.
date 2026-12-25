@@ -1,4 +1,6 @@
 #include "FFGameInstance.h"
+#include "FFGoals.h"
+#include "FFGoalsMode.h"
 #include "FFOverdriveMode.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/GameUserSettings.h"
@@ -106,18 +108,36 @@ void UFFGameInstance::PlaySolo()
 	UGameplayStatics::OpenLevel(this, CurrentMap(), true, TEXT("listen"));
 }
 
-void UFFGameInstance::PlayOverdrive(int32 Bots)
+const FFModeInfo& UFFGameInstance::CurrentMode() const
+{
+	const TArray<FFModeInfo>& M = FFGoals::Modes();
+	return M[Save && M.IsValidIndex(Save->ModeChoice) ? Save->ModeChoice : 0];
+}
+
+void UFFGameInstance::StepMode(int32 Dir)
+{
+	const int32 N = FFGoals::Modes().Num();
+	Save->ModeChoice = (FMath::Clamp(Save->ModeChoice, 0, N - 1) + Dir + N) % N;
+	SaveProfile();
+}
+
+void UFFGameInstance::PlayBots()
 {
 	bShowMainMenu = false;
-	UGameplayStatics::OpenLevel(this, CurrentMap(), true, FString::Printf(TEXT("listen?game=%s?Bots=%d"), *AFFOverdriveMode::StaticClass()->GetPathName(), Bots));
+	const FName Id = CurrentMode().Id;
+	const bool bTeams = FFGoals::IsGoalMode(Id);
+	const UClass* Rules = bTeams ? AFFGoalsMode::StaticClass() : AFFOverdriveMode::StaticClass();
+	UGameplayStatics::OpenLevel(this, CurrentMap(), true, FString::Printf(TEXT("listen?game=%s?Mode=%s?Bots=%d"), *Rules->GetPathName(), *Id.ToString(), bTeams ? 11 : 7));
 }
 
 TSubclassOf<AGameModeBase> UFFGameInstance::OverrideGameModeClass(TSubclassOf<AGameModeBase> GameModeClass, const FString& MapName, const FString& Options, const FString& Portal) const
 {
 	const bool bAsked = !UGameplayStatics::ParseOption(Options, TEXT("game")).IsEmpty();
-	if (!bAsked && IsDedicatedServerInstance() && FPlatformMisc::GetEnvironmentVariable(TEXT("LANSHOOTER_MODE")).Equals(TEXT("overdrive"), ESearchCase::IgnoreCase))
+	if (!bAsked && IsDedicatedServerInstance())
 	{
-		return AFFOverdriveMode::StaticClass();
+		const FString Mode = FPlatformMisc::GetEnvironmentVariable(TEXT("LANSHOOTER_MODE")).ToLower();
+		if (Mode == TEXT("overdrive")) return AFFOverdriveMode::StaticClass();
+		if (FFGoals::IsGoalMode(FName(*Mode))) return AFFGoalsMode::StaticClass();
 	}
 	return Super::OverrideGameModeClass(GameModeClass, MapName, Options, Portal);
 }

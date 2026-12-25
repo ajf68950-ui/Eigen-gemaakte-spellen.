@@ -46,14 +46,22 @@ void FFNavGrid::Flood(const UWorld* World, const FVector& Seed)
 
 void FFNavGrid::TryAdd(const UWorld* World, const FIntPoint& C, float Z, float MaxStep)
 {
-	if (ByCell.Contains(C)) return;
+	if (At(C, Z) >= 0) return;
 	static const FCollisionShape Body = FCollisionShape::MakeCapsule(BodyRadius, (BodyHeight - Step) * 0.5f);
 	const FCollisionQueryParams Q = NavQuery(World);
-	const FVector Top(C.X * Cell, C.Y * Cell, Z + MaxStep + 30.f);
+	FVector Top(C.X * Cell, C.Y * Cell, Z + MaxStep + 30.f);
+	const FVector Down(0, 0, MaxStep * 2.f + 30.f);
 	FHitResult Hit;
-	if (!World->LineTraceSingleByChannel(Hit, Top, Top - FVector(0, 0, MaxStep * 2.f + 30.f), ECC_Pawn, Q)) return;
+	if (!World->LineTraceSingleByChannel(Hit, Top, Top - Down, ECC_Pawn, Q)) return;
+	if (Hit.ImpactNormal.Z < 0.72f)
+	{
+		// Precies op de naad tussen twee vloerdelen lijkt het een wand: ernaast nog eens meten
+		Top += FVector(3, 3, 0);
+		if (!World->LineTraceSingleByChannel(Hit, Top, Top - Down, ECC_Pawn, Q)) return;
+	}
 	if (Hit.bStartPenetrating || Hit.ImpactNormal.Z < 0.72f) return;
 	const FVector P = Hit.ImpactPoint;
+	for (auto It = ByCell.CreateConstKeyIterator(C); It; ++It) if (FMath::Abs(Nodes[It.Value()].Z - P.Z) < 100.0) return;   // al gevonden
 	if (World->OverlapBlockingTestByChannel(P + FVector(0, 0, Step + (BodyHeight - Step) * 0.5f), FQuat::Identity, ECC_Pawn, Body, Q)) return;
 	ByCell.Add(C, Nodes.Num());
 	Nodes.Add(P);
@@ -62,8 +70,8 @@ void FFNavGrid::TryAdd(const UWorld* World, const FIntPoint& C, float Z, float M
 
 int32 FFNavGrid::At(const FIntPoint& C, float Z) const
 {
-	const int32* N = ByCell.Find(C);
-	return N && FMath::Abs(Nodes[*N].Z - Z) <= Step + 2.f ? *N : -1;
+	for (auto It = ByCell.CreateConstKeyIterator(C); It; ++It) if (FMath::Abs(Nodes[It.Value()].Z - Z) <= Step + 2.f) return It.Value();
+	return -1;
 }
 
 void FFNavGrid::Connect()
@@ -87,7 +95,7 @@ void FFNavGrid::Connect()
 	}
 }
 
-int32 FFNavGrid::Nearest(const FVector& Pos, float MaxDist) const
+int32 FFNavGrid::Nearest(const FVector& Pos, float MaxDist, int32 MinOpen) const
 {
 	const FIntPoint C = CellOf(Pos);
 	const int32 R = FMath::CeilToInt32(MaxDist / Cell);
@@ -97,11 +105,12 @@ int32 FFNavGrid::Nearest(const FVector& Pos, float MaxDist) const
 	{
 		for (int32 Y = -R; Y <= R; Y++)
 		{
-			const int32* N = ByCell.Find(C + FIntPoint(X, Y));
-			if (!N) continue;
-			FVector D = Nodes[*N] - Pos;
-			D.Z *= 0.3;
-			if (D.SizeSquared() < BestD) { BestD = D.SizeSquared(); Best = *N; }
+			for (auto It = ByCell.CreateConstKeyIterator(C + FIntPoint(X, Y)); It; ++It)
+			{
+				FVector D = Nodes[It.Value()] - Pos;
+				if (FMath::Abs(D.Z) < 160.0) D.Z *= 0.3;           // verder weg = andere verdieping
+				if (D.SizeSquared() < BestD && (MinOpen == 0 || Openness[It.Value()] >= MinOpen)) { BestD = D.SizeSquared(); Best = It.Value(); }
+			}
 		}
 	}
 	return Best;
@@ -141,4 +150,71 @@ TArray<FVector> FFNavGrid::Path(const FVector& From, const FVector& To) const
 	for (int32 N = B; N >= 0; N = Prev[N]) Out.Add(Nodes[N]);
 	Algo::Reverse(Out);
 	return Out;
+}
+
+TArray<int32> FFNavGrid::StepsFrom(int32 Start) const
+{
+	TArray<int32> Steps, Queue;
+	Steps.Init(-1, Nodes.Num());
+	if (!Steps.IsValidIndex(Start)) return Steps;
+	Queue.Reserve(Nodes.Num());
+	Queue.Add(Start);
+	Steps[Start] = 0;
+	for (int32 i = 0; i < Queue.Num(); i++)
+	{
+		const int32 From = Queue[i];
+		for (const int32 N : Links[From]) if (Steps[N] < 0) { Steps[N] = Steps[From] + 1; Queue.Add(N); }
+	}
+	return Steps;
+}
+
+TArray<int32> FFNavGrid::Spots(int32 Every, int32 MinOpen, int32 MaxOpen) const
+{
+	const auto Block = [this](int32 i) { return FIntPoint(FMath::RoundToInt32(Nodes[i].X / 600.0), FMath::RoundToInt32(Nodes[i].Y / 600.0)); };
+	TArray<int32> In, Out;
+	TSet<FIntPoint> Near;
+	int32 Rooms = 0;
+	for (int32 i = 0; i < Nodes.Num(); i += Every)
+	{
+		if (Indoor[i] && Openness[i] == 8) { Rooms += Every; Near.Add(Block(i)); }
+		if (Openness[i] >= MinOpen && Openness[i] <= MaxOpen) (Indoor[i] ? In : Out).Add(i);
+	}
+	for (const int32 i : Out) if (Rooms < 400 || Near.Contains(Block(i))) In.Add(i);
+	return In;
+}
+
+void FFNavGrid::Spread(const TArray<FVector>& From, int32 Count, double MinDist, TArray<FVector>& Out)
+{
+	if (From.Num() == 0) return;
+	TArray<double> Dist;
+	Dist.Init(MAX_dbl, From.Num());
+	int32 Pick = 0;
+	if (Out.Num() == 0)
+	{
+		FVector Center = FVector::ZeroVector;
+		for (const FVector& P : From) Center += P;
+		Center /= From.Num();
+		for (int32 i = 0; i < From.Num(); i++) if (FVector::DistSquared(From[i], Center) < FVector::DistSquared(From[Pick], Center)) Pick = i;
+	}
+	else
+	{
+		for (int32 i = 0; i < From.Num(); i++)
+		{
+			for (const FVector& O : Out) Dist[i] = FMath::Min(Dist[i], FVector::DistSquared(From[i], O));
+			if (Dist[i] > Dist[Pick]) Pick = i;
+		}
+		if (Dist[Pick] < MinDist * MinDist) return;
+	}
+	while (Out.Num() < Count)
+	{
+		const FVector Here = From[Pick];
+		Out.Add(Here);
+		Pick = 0;
+		for (int32 i = 0; i < From.Num(); i++)
+		{
+			Dist[i] = FMath::Min(Dist[i], FVector::DistSquared(From[i], Here));
+			if (Dist[i] > Dist[Pick]) Pick = i;
+		}
+		if (Dist[Pick] < MinDist * MinDist) break;
+	}
 }

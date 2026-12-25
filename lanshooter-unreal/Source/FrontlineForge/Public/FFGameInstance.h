@@ -34,6 +34,7 @@ public:
 	UPROPERTY() FString HostTeam2 = TEXT("Team 2");
 	UPROPERTY() int32 HostScoreLimit = 50;
 	UPROPERTY() int32 MapChoice = 0;       // plek in MapList (FFGameInstance.cpp)
+	UPROPERTY() int32 ModeChoice = 0;      // plek in FFGoals::Modes()
 };
 
 UCLASS()
@@ -48,7 +49,10 @@ public:
 	FName CurrentMap() const;
 	FText CurrentMapName() const;
 	void StepMap(int32 Dir);
-	/** LANSHOOTER_MODE=overdrive start een server in die modus (?game= in de URL gaat voor). */
+	/** Gekozen modus om tegen bots te spelen. */
+	const struct FFModeInfo& CurrentMode() const;
+	void StepMode(int32 Dir);
+	/** LANSHOOTER_MODE=overdrive, redding, vlag, zones of laatste start een server in die modus (?game= in de URL gaat voor). */
 	virtual TSubclassOf<AGameModeBase> OverrideGameModeClass(TSubclassOf<AGameModeBase> GameModeClass, const FString& MapName, const FString& Options, const FString& Portal) const override;
 
 	UFFSaveGame* Profile() const { return Save; }
@@ -60,7 +64,7 @@ public:
 	/** Hoofdmenu tonen bij het laden van de volgende map? */
 	bool bShowMainMenu = true;
 	void PlaySolo();                          // eigen spel (listen server, anderen kunnen meedoen)
-	void PlayOverdrive(int32 Bots);           // Overdrive met bots; anderen kunnen meedoen via je IP
+	void PlayBots();                          // gekozen modus met bots; anderen kunnen meedoen via je IP
 	void HostGame();                          // zelfde als solo, met teamnamen uit het admin-scherm
 	void JoinServer(const FString& Address);
 	void ReturnToMainMenu();
