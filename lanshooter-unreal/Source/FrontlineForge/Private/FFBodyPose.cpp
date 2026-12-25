@@ -54,7 +54,7 @@ bool FFBodyPose::RayHits(const FVector& O, const FVector& D, const FVector& Feet
 	const FVector HeadC = World(Feet, MixPose(Low, FVector(0, 0, 168), FVector(0, 0, 130), FVector(11, 0, 48)), LeanSide);
 	const FVector Chest = World(Feet, MixPose(Low, FVector(0, 0, 138), FVector(0, 0, 102), FVector(-2, 0, 21)), 27.f);
 	const FVector Hip = World(Feet, MixPose(Low, FVector(0, 0, 95), FVector(0, 0, 60), FVector(-48, 0, 22)), 13.f);
-	const FVector Foot = World(Feet, MixPose(Low, FVector(0, 0, 25), FVector(10, 0, 25), FVector(-130, 0, 18)), 0.f);
+	const FVector Foot = World(Feet, MixPose(Low, FVector(0, 0, 25), FVector(17, 0, 25), FVector(-130, 0, 18)), 0.f);
 	const float R = Low <= 1.f ? 32.f : FMath::Lerp(32.f, 23.f, Low - 1.f);
 
 	const float TH = RaySphere(O, D, HeadC, 17.f);

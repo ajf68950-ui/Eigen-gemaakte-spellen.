@@ -90,15 +90,22 @@ namespace FF
 
         static readonly Vector3[] BoxN = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
 
+        /// <summary>Zijvlakken die Box overslaat (verborgen tussen aansluitende blokken). Anders lekt hun donkere licht in de lightmap.</summary>
+        public bool SkipXMin, SkipXMax, SkipZMin, SkipZMax;
+        bool Skipped(Vector3 n) => n.x < -0.5f && SkipXMin || n.x > 0.5f && SkipXMax || n.z < -0.5f && SkipZMin || n.z > 0.5f && SkipZMax;
+
         public void Box(Matrix4x4 t, Vector3 center, Vector3 size, string mat, int tier = 1, float bevel = 0f, bool solid = false)
         {
             if (solid) Collide(t * Move(center), size);
             if (!Visuals) return;
             var h = size * 0.5f;
             var m = t * Move(center);
+            bevel = Mathf.Min(bevel, Mathf.Min(size.x, Mathf.Min(size.y, size.z)) * 0.4f);
+            if (bevel > 0.003f) { BevelBox(m, h, mat, tier, bevel); return; }
             bool art = MatLib.IsArt(mat);
             foreach (var n in BoxN)
             {
+                if (Skipped(n)) continue;
                 // Twee assen in het vlak van dit zijvlak
                 Vector3 u = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.up;
                 Vector3 v = Vector3.Cross(n, u);
@@ -120,6 +127,107 @@ namespace FF
                     var b = Get(mat, tier, (p0 + p2) * 0.5f);
                     QuadWorldUV(b, p0, p1, p2, p3, wn, mat);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Blok met afgeschuinde randen. De randen krijgen de normalen van de aangrenzende
+        /// vlakken, dus ze lichten rond op zonder veel driehoeken (44 in plaats van 12).
+        /// </summary>
+        void BevelBox(Matrix4x4 m, Vector3 h, string mat, int tier, float r)
+        {
+            var b = Get(mat, tier, m.MultiplyPoint3x4(Vector3.zero));
+            float tile = MatLib.Tile(mat);
+            // Punt van vlak "as" (0..2) in hoek s: volle maat langs die as, ingetrokken langs de andere twee.
+            Vector3 P(int axis, Vector3 s) => m.MultiplyPoint3x4(new Vector3(
+                s.x * (h.x - (axis == 0 ? 0 : r)), s.y * (h.y - (axis == 1 ? 0 : r)), s.z * (h.z - (axis == 2 ? 0 : r))));
+            Vector3 N(int axis, Vector3 s)
+            {
+                var v = Vector3.zero; v[axis] = s[axis];
+                return m.MultiplyVector(v).normalized;
+            }
+            void T3(Vector3 a, Vector3 c, Vector3 d, Vector3 na, Vector3 nc, Vector3 nd, Vector3 uvN) =>
+                Tri(b, a, c, d, na, nc, nd, WUV(a, uvN, tile), WUV(c, uvN, tile), WUV(d, uvN, tile));
+            for (int ax = 0; ax < 3; ax++)
+            {
+                int u = (ax + 1) % 3, v = (ax + 2) % 3;
+                foreach (int sg in Signs)
+                {
+                    Vector3 S(int su, int sv) { var q = Vector3.zero; q[ax] = sg; q[u] = su; q[v] = sv; return q; }
+                    var n = N(ax, S(1, 1));
+                    Vector3 p0 = P(ax, S(-1, -1)), p1 = P(ax, S(1, -1)), p2 = P(ax, S(1, 1)), p3 = P(ax, S(-1, 1));
+                    T3(p0, p1, p2, n, n, n, n);
+                    T3(p0, p2, p3, n, n, n, n);
+                    // Rand tussen vlak ax en vlak u (loopt langs v)
+                    foreach (int su in Signs)
+                    {
+                        Vector3 a = S(su, -1), c = S(su, 1);
+                        Vector3 na = N(ax, a), nu = N(u, a);
+                        T3(P(ax, a), P(ax, c), P(u, c), na, na, nu, na);
+                        T3(P(ax, a), P(u, c), P(u, a), na, nu, nu, na);
+                    }
+                }
+            }
+            foreach (int sx in Signs) foreach (int sy in Signs) foreach (int sz in Signs)
+            {
+                var s = new Vector3(sx, sy, sz);
+                T3(P(0, s), P(1, s), P(2, s), N(0, s), N(1, s), N(2, s), N(1, s));
+            }
+        }
+
+        static readonly int[] Signs = { -1, 1 };
+
+        // ------------------------------------------------------------ losse modellen
+
+        class ModelPart { public string Mat; public Vector3[] V, N; public Vector2[] UV; }
+        static readonly Dictionary<string, List<ModelPart>> ModelCache = new Dictionary<string, List<ModelPart>>();
+
+        static List<ModelPart> LoadModel(string name)
+        {
+            if (ModelCache.TryGetValue(name, out var parts)) return parts;
+            var asset = Resources.Load<TextAsset>("FFModels/" + name);
+            if (asset == null) { Debug.LogError("[MapKit] Model ontbreekt: " + name); ModelCache[name] = null; return null; }
+            parts = new List<ModelPart>();
+            using (var r = new System.IO.BinaryReader(new System.IO.MemoryStream(asset.bytes)))
+            {
+                int n = r.ReadInt32();
+                for (int i = 0; i < n; i++)
+                {
+                    var p = new ModelPart { Mat = System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32())) };
+                    int c = r.ReadInt32();
+                    p.V = new Vector3[c]; p.N = new Vector3[c]; p.UV = new Vector2[c];
+                    for (int j = 0; j < c; j++)
+                    {
+                        p.V[j] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                        p.N[j] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                        p.UV[j] = new Vector2(r.ReadSingle(), r.ReadSingle());
+                    }
+                    parts.Add(p);
+                }
+            }
+            ModelCache[name] = parts;
+            return parts;
+        }
+
+        /// <summary>
+        /// Zet een model uit Resources/FFModels neer (gemaakt met tools/models.py). De driehoeken
+        /// gaan in dezelfde samengevoegde meshes als de rest. "swap" vervangt een materiaalnaam
+        /// (bijv. PAINT door de autokleur). Botsing regelt de aanroeper.
+        /// </summary>
+        public void Model(Matrix4x4 t, string name, int tier = 1, string swapFrom = null, string swapTo = null, float scale = 1f, float scaleY = 0f)
+        {
+            if (!Visuals) return;
+            var parts = LoadModel(name);
+            if (parts == null) return;
+            var m = t * Matrix4x4.Scale(new Vector3(scale, scaleY > 0 ? scaleY : scale, scale));
+            var origin = m.MultiplyPoint3x4(Vector3.zero);
+            foreach (var p in parts)
+            {
+                var b = Get(p.Mat == swapFrom ? swapTo : p.Mat, tier, origin);
+                for (int i = 0; i < p.V.Length; i += 3)
+                    Tri(b, m.MultiplyPoint3x4(p.V[i]), m.MultiplyPoint3x4(p.V[i + 1]), m.MultiplyPoint3x4(p.V[i + 2]),
+                        m.MultiplyVector(p.N[i]).normalized, m.MultiplyVector(p.N[i + 1]).normalized, m.MultiplyVector(p.N[i + 2]).normalized,
+                        p.UV[i], p.UV[i + 1], p.UV[i + 2]);
             }
         }
 
@@ -260,6 +368,7 @@ namespace FF
             foreach (var b in _buckets.Values)
             {
                 if (b.V.Count == 0) continue;
+                Weld(b);
                 var mesh = new Mesh { name = b.Mat };
                 if (b.V.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
                 mesh.SetVertices(b.V);
@@ -274,13 +383,40 @@ namespace FF
                 go.isStatic = true;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = go.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = MatLib.Get(b.Mat);
+                mr.sharedMaterial = IsVertexLit(b.Mat, b.Tier) ? MatLib.GetVertexLit(b.Mat) : MatLib.Get(b.Mat);
                 mr.shadowCastingMode = !MatLib.CastsShadow(b.Mat) ? ShadowCastingMode.Off
                     : b.Tier == 2 ? ShadowCastingMode.Off : ShadowCastingMode.On;
-                mr.lightProbeUsage = LightProbeUsage.Off;
-                mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                mr.lightProbeUsage = LightProbeUsage.BlendProbes;            // voor kleine spulletjes zonder lightmap
+                mr.reflectionProbeUsage = MatLib.IsShiny(b.Mat) ? ReflectionProbeUsage.BlendProbes : ReflectionProbeUsage.Simple;
             }
             _buckets.Clear();
+        }
+
+        /// <summary>
+        /// Gebouw en terrein (tier 0) krijgen een lightmap. Meubels, auto's, bomen en klein spul
+        /// krijgen hun gebakken licht per hoekpunt (shader FF/VertexLit). Glas blijft gewoon.
+        /// </summary>
+        public static bool IsVertexLit(string mat, int tier) => (tier > 0 || MatLib.IsCutout(mat) || mat == "bark") && !MatLib.IsGlass(mat);
+
+        /// <summary>Gelijke hoekpunten samenvoegen (scheelt meer dan de helft geheugen en rekenwerk).</summary>
+        static void Weld(Bucket b)
+        {
+            var map = new Dictionary<(int, int, int, int, int, int, int, int), int>();
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>();
+            int Q(float f, float s) => Mathf.RoundToInt(f * s);
+            for (int i = 0; i < b.T.Count; i++)
+            {
+                int k = b.T[i];
+                Vector3 p = b.V[k], q = b.N[k]; Vector2 u = b.UV[k];
+                var key = (Q(p.x, 5000f), Q(p.y, 5000f), Q(p.z, 5000f), Q(q.x, 200f), Q(q.y, 200f), Q(q.z, 200f), Q(u.x, 2000f), Q(u.y, 2000f));
+                if (!map.TryGetValue(key, out int j))
+                {
+                    j = v.Count; map[key] = j;
+                    v.Add(p); n.Add(q); uv.Add(u);
+                }
+                b.T[i] = j;
+            }
+            b.V.Clear(); b.V.AddRange(v); b.N.Clear(); b.N.AddRange(n); b.UV.Clear(); b.UV.AddRange(uv);
         }
 
         /// <summary>Statistiek voor de debug-regel.</summary>

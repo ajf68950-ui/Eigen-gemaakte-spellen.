@@ -6,3 +6,5 @@ DerivedDataCache/
 *.sln
 *.VC.db
 Build/
+Import/
+Content/Gebakken/

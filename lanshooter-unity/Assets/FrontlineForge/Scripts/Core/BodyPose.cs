@@ -52,7 +52,7 @@ namespace FF
             var headC = World(feet, Mix(Low, new Vector3(0, 1.68f, 0), new Vector3(0, 1.3f, 0), new Vector3(0, 0.49f, 0.11f)), LeanSide);
             var chest = World(feet, Mix(Low, new Vector3(0, 1.38f, 0), new Vector3(0, 1.02f, 0), new Vector3(0, 0.21f, -0.02f)), 0.27f);
             var hip = World(feet, Mix(Low, new Vector3(0, 0.95f, 0), new Vector3(0, 0.62f, 0), new Vector3(0, 0.22f, -0.5f)), 0.13f);
-            var foot = World(feet, Mix(Low, new Vector3(0, 0.25f, 0), new Vector3(0, 0.25f, 0.1f), new Vector3(0, 0.18f, -1.3f)), 0f);
+            var foot = World(feet, Mix(Low, new Vector3(0, 0.25f, 0), new Vector3(0, 0.25f, 0.17f), new Vector3(0, 0.18f, -1.3f)), 0f);
             float r = Low <= 1f ? 0.32f : Mathf.Lerp(0.32f, 0.23f, Low - 1f);
 
             float th = RaySphere(o, d, headC, 0.17f);

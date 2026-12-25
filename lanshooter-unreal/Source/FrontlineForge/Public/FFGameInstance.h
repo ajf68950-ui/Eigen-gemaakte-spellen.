@@ -33,6 +33,7 @@ public:
 	UPROPERTY() FString HostTeam1 = TEXT("Team 1");
 	UPROPERTY() FString HostTeam2 = TEXT("Team 2");
 	UPROPERTY() int32 HostScoreLimit = 50;
+	UPROPERTY() int32 MapChoice = 0;       // plek in MapList (FFGameInstance.cpp)
 };
 
 UCLASS()
@@ -42,6 +43,11 @@ class FRONTLINEFORGE_API UFFGameInstance : public UGameInstance
 
 public:
 	virtual void Init() override;
+	virtual void OnStart() override;
+	/** Gekozen level voor Spelen, Overdrive en zelf hosten. */
+	FName CurrentMap() const;
+	FText CurrentMapName() const;
+	void StepMap(int32 Dir);
 	/** LANSHOOTER_MODE=overdrive start een server in die modus (?game= in de URL gaat voor). */
 	virtual TSubclassOf<AGameModeBase> OverrideGameModeClass(TSubclassOf<AGameModeBase> GameModeClass, const FString& MapName, const FString& Options, const FString& Portal) const override;
 
@@ -65,6 +71,7 @@ public:
 	bool CheckAdminPassword(const FString& Password) const;
 
 private:
+	int32 CurrentMapIndex() const;
 	UPROPERTY() TObjectPtr<UFFSaveGame> Save;
 	static FString HashPassword(const FString& Salt, const FString& Password);
 };

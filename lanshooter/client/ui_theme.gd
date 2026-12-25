@@ -32,6 +32,9 @@ static func make() -> Theme:
 		t.set_color("font_focus_color", type, Color.WHITE)
 		t.set_color("font_pressed_color", type, ACCENT)
 
+	# Vinkjes: geen knopachtergrond, alleen het vakje zelf.
+	for state in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		t.set_stylebox(state, "CheckBox", StyleBoxEmpty.new() if state != "focus" else _box(Color(0, 0, 0, 0), ACCENT, 0, 1))
 	t.set_stylebox("panel", "PanelContainer", _box(PANEL, Color(0.22, 0.24, 0.26), 0, 1))
 	t.set_stylebox("panel", "Panel", _box(PANEL, Color(0.22, 0.24, 0.26), 0, 1))
 

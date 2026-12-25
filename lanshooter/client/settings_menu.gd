@@ -38,6 +38,8 @@ func _build_rows() -> void:
 	_add_slider("Controllergevoeligheid", "controls", "controller_sensitivity", 0.5, 8.0, 0.1)
 	_add_check("Y-as omkeren", "controls", "invert_y")
 	_add_slider("Gezichtsveld (FOV)", "video", "fov", 60.0, 110.0, 1.0)
+	_add_option("Grafische kwaliteit", "video", "quality",
+		[["low", "Laag (oude pc)"], ["medium", "Midden"], ["high", "Hoog"]])
 	_add_slider("Render-schaal (lager = sneller)", "video", "render_scale", 0.5, 1.0, 0.05)
 	_add_check("Volledig scherm", "video", "fullscreen")
 	_add_check("V-Sync", "video", "vsync")
@@ -89,6 +91,23 @@ func _add_check(text: String, section: String, key: String) -> void:
 		GameConfig.apply_settings())
 	grid.add_child(check)
 	_remember_first(check)
+
+
+## Keuzelijst: opties = [[waarde, tekst], ...]
+func _add_option(text: String, section: String, key: String, options: Array) -> void:
+	_add_label(text)
+	var opt := OptionButton.new()
+	opt.custom_minimum_size.x = 240
+	var current := str(GameConfig.get_value(section, key))
+	for i in options.size():
+		opt.add_item(options[i][1], i)
+		if options[i][0] == current:
+			opt.select(i)
+	opt.item_selected.connect(func(i: int) -> void:
+		GameConfig.set_value(section, key, options[i][0])
+		GameConfig.apply_settings())
+	grid.add_child(opt)
+	_remember_first(opt)
 
 
 func _add_text(text: String, section: String, key: String) -> void:

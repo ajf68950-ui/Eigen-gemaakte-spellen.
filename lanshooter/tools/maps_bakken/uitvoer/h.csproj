@@ -1,0 +1,2 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9</LangVersion><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>FF_HARNESS</DefineConstants><NoWarn>CS0649;CS0169;CS0414;CS0108</NoWarn></PropertyGroup>
+<ItemGroup><Compile Include="*.cs"/><Compile Include="../../../../lanshooter-unity/Assets/FrontlineForge/Scripts/Maps/*.cs"/></ItemGroup></Project>

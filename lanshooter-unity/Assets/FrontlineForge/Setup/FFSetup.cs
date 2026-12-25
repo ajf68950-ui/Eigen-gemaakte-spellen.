@@ -83,10 +83,50 @@ namespace FF.Setup
             CreateTemplateMaterials();
             CreateScene();
             ConfigurePlayer();
+            ConfigureGraphics();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             EditorUtility.DisplayDialog("Frontline Forge",
                 "Project is klaar.\n\nDruk op Play om te spelen in de editor,\nof bouw via Frontline Forge > Bouw Windows-spel / Bouw Linux-server.", "Top");
+        }
+
+        /// <summary>Opdrachtregel: texturen, materialen en beeldinstellingen bijwerken (zonder vensters).</summary>
+        public static void UpdateGraphicsCli()
+        {
+            ImportTextures();
+            CreateTemplateMaterials();
+            ConfigureGraphics();
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Gebakken licht in de build houden (maps zijn prefabs, dus Unity ziet zelf niet dat het
+        /// nodig is) en de renderer lichter maken voor pc's zonder videokaart.
+        /// </summary>
+        static void ConfigureGraphics()
+        {
+            var gs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset").FirstOrDefault();
+            if (gs != null)
+            {
+                var so = new SerializedObject(gs);
+                void I(string n, int v) { var p = so.FindProperty(n); if (p != null) p.intValue = v; else Debug.LogWarning("[Frontline Forge] Instelling ontbreekt: " + n); }
+                void B(string n, bool v) { var p = so.FindProperty(n); if (p == null) return; if (p.propertyType == SerializedPropertyType.Boolean) p.boolValue = v; else p.intValue = v ? 1 : 0; }
+                I("m_LightmapStripping", 1);
+                B("m_LightmapKeepPlain", true); B("m_LightmapKeepShadowMask", true);
+                B("m_LightmapKeepDirCombined", false); B("m_LightmapKeepDynamicPlain", false);
+                B("m_LightmapKeepDynamicDirCombined", false); B("m_LightmapKeepSubtractive", false);
+                I("m_FogStripping", 1);
+                B("m_FogKeepLinear", true); B("m_FogKeepExp", false); B("m_FogKeepExp2", false);
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            // Gewone Forward: snelst met weinig losse lampen (de rest is gebakken)
+            foreach (var guid in AssetDatabase.FindAssets("t:UniversalRendererData", new[] { "Assets/Settings" }))
+            {
+                var data = AssetDatabase.LoadMainAssetAtPath(AssetDatabase.GUIDToAssetPath(guid));
+                var so = new SerializedObject(data);
+                var mode = so.FindProperty("m_RenderingMode");
+                if (mode != null) { mode.intValue = 0; so.ApplyModifiedPropertiesWithoutUndo(); EditorUtility.SetDirty(data); }
+            }
         }
 
         // ------------------------------------------------------------ texturen
@@ -98,10 +138,14 @@ namespace FF.Setup
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 var imp = AssetImporter.GetAtPath(path) as TextureImporter;
                 if (imp == null) continue;
-                bool normal = Path.GetFileNameWithoutExtension(path).EndsWith("_n");
+                string file = Path.GetFileNameWithoutExtension(path);
+                bool normal = file.EndsWith("_n"), mask = file.EndsWith("_m"), card = file.EndsWith("card");
                 imp.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                imp.sRGBTexture = !normal;
-                imp.wrapMode = Path.GetFileName(path).StartsWith("art") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+                imp.sRGBTexture = !normal && !mask;
+                imp.alphaIsTransparency = card;
+                imp.mipMapsPreserveCoverage = card;
+                imp.alphaTestReferenceValue = 0.4f;
+                imp.wrapMode = (file.StartsWith("art") || card) ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
                 imp.mipmapEnabled = true;
                 imp.anisoLevel = 4;
                 imp.maxTextureSize = 1024;
@@ -122,8 +166,8 @@ namespace FF.Setup
                 Debug.LogError("[Frontline Forge] URP-shaders niet gevonden. Maak het project met het 'Universal 3D'-sjabloon.");
                 return;
             }
-            var anyNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDir + "/brick_n.png");
-            var anyTex = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDir + "/brick.png");
+            var anyNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDir + "/brick_n.jpg");
+            var anyTex = AssetDatabase.LoadAssetAtPath<Texture2D>(TexDir + "/brick.jpg");
 
             var m = Mat("_lit", lit);
             m.SetTexture("_BaseMap", anyTex);
@@ -132,6 +176,21 @@ namespace FF.Setup
             m.SetTexture("_BaseMap", anyTex);
             m.SetTexture("_BumpMap", anyNormal);
             m.EnableKeyword("_NORMALMAP");
+
+            m = Mat("_lit_mask", lit);
+            m.SetTexture("_BaseMap", anyTex);
+            m.SetTexture("_BumpMap", anyNormal);
+            m.EnableKeyword("_NORMALMAP");
+            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            m.EnableKeyword("_OCCLUSIONMAP");
+
+            m = Mat("_cutout", lit);
+            m.SetFloat("_AlphaClip", 1);
+            m.SetFloat("_Cutoff", 0.4f);
+            m.SetFloat("_Cull", 0);
+            m.EnableKeyword("_ALPHATEST_ON");
+            m.SetOverrideTag("RenderType", "TransparentCutout");
+            m.renderQueue = (int)RenderQueue.AlphaTest;
 
             m = Mat("_lit_emissive", lit);
             m.SetColor("_EmissionColor", Color.white);

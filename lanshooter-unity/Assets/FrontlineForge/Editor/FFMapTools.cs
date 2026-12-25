@@ -55,7 +55,7 @@ namespace FF.EditorTools
         /// <summary>Voor -executeMethod FF.EditorTools.FFMapTools.BakeAll (opdrachtregel).</summary>
         public static void BakeAll()
         {
-            foreach (var id in MapRegistry.CodeIds) Bake(id);
+            foreach (var id in MapRegistry.CodeIds) { Bake(id); FFLightBake.BakeLight(id); }
         }
 
         static void BakeWithConfirm(string id)
@@ -66,6 +66,7 @@ namespace FF.EditorTools
                     "Overschrijven", "Annuleren"))
                 return;
             Bake(id);
+            FFLightBake.BakeLight(id);
             Open(id);
         }
 
@@ -192,7 +193,7 @@ namespace FF.EditorTools
                             }
                             copy.SetTexture(prop, saved);
                         }
-                        string baseName = Safe(m.name.Replace("FF_", ""));
+                        string baseName = Safe(m.name.Replace("FFV_", "v_").Replace("FF_", ""));
                         string name = baseName;
                         for (int k = 2; !names.Add(name); k++) name = baseName + "_" + k;
                         AssetDatabase.CreateAsset(copy, dir + "/" + name + ".mat");

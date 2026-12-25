@@ -1,0 +1,8 @@
+using System;using System.IO;using System.Linq;using UnityEngine;
+static class P{static void Main(string[] a){var m=FF.MapRegistry.CreateCode(a[0]);m.Build(true);
+using var w=new BinaryWriter(File.Create(a[1]));var gs=GameObject.All.Where(g=>g.GetComponent<MeshFilter>()!=null).ToList();w.Write(gs.Count);long tris=0;
+foreach(var g in gs){var me=g.GetComponent<MeshFilter>().sharedMesh;var s=System.Text.Encoding.UTF8.GetBytes(g.name);w.Write(s.Length);w.Write(s);w.Write(me.v.Count);w.Write(me.t.Count);tris+=me.t.Count/3;
+foreach(var v in me.v){w.Write(v.x);w.Write(v.y);w.Write(v.z);}foreach(var v in me.n){w.Write(v.x);w.Write(v.y);w.Write(v.z);}foreach(var v in me.u){w.Write(v.x);w.Write(v.y);}foreach(var i in me.t)w.Write(i);}
+Console.WriteLine($"{gs.Count} meshes {tris} tris");foreach(var x in gs.GroupBy(g=>g.name).Select(g=>(g.Key,g.Sum(q=>q.GetComponent<MeshFilter>().sharedMesh.t.Count/3))).OrderByDescending(q=>q.Item2).Take(14))Console.Write(x+" ");
+using(var c=new BinaryWriter(File.Create(a[1]+".col"))){var bs=GameObject.All.Where(g=>g.GetComponent<BoxCollider>()!=null).ToList();c.Write(bs.Count);foreach(var g in bs){var p=g.transform.localPosition;var q=g.transform.localRotation;var z=g.GetComponent<BoxCollider>().size;var X=q*Vector3.right;var Y=q*Vector3.up;var Z=q*Vector3.forward;foreach(var f in new[]{p.x,p.y,p.z,X.x,X.y,X.z,Y.x,Y.y,Y.z,Z.x,Z.y,Z.z,z.x,z.y,z.z})c.Write(f);}Console.WriteLine("\nbotsing "+bs.Count);}
+}}
