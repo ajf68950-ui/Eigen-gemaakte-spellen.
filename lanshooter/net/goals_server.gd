@@ -937,7 +937,7 @@ func _urgent(id: int) -> Vector3:
 	if mode == R.RESCUE:
 		var with := _followers(id)
 		var best := Vector3.INF
-		var near := 6.0 if with > 0 else 11.0
+		var near := 3.0 if with > 0 else 6.0
 		if with < R.MAX_FOLLOWERS:
 			for g in goals:
 				if g.kind != Kind.PERSON or g.state == State.MOVING or (g.state == State.FINDING and g.who != id):
@@ -968,7 +968,8 @@ func _around(p: Vector3, r: float) -> Vector3:
 func _wander(id: int) -> Vector3:
 	var pos := _pos(id)
 	var team := _team(id)
-	if mode == R.RESCUE and not spots.is_empty():
+	# Meestal zomaar door het gebouw: een bot weet niet waar de verstopplekken zijn, en jij wilt ook wat vinden
+	if mode == R.RESCUE and not spots.is_empty() and randf() < 0.1:
 		var at: Vector3 = spots.pick_random()[0]
 		for i in 2:      # liever een plek in de buurt
 			var q: Vector3 = spots.pick_random()[0]

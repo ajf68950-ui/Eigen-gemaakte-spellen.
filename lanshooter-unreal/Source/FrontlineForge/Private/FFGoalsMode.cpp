@@ -890,7 +890,7 @@ bool AFFGoalsMode::Urgent(const AFFCharacter* Me, FVector& Res) const
 	{
 		const int32 With = Followers(Me);
 		const AFFGoal* Best = nullptr;
-		double Near = With > 0 ? 600.0 : 1100.0;
+		double Near = With > 0 ? 300.0 : 600.0;
 		if (With < FFGoals::MaxFollowers)
 		{
 			for (const TObjectPtr<AFFGoal>& G : Goals)
@@ -926,7 +926,8 @@ FVector AFFGoalsMode::Wander(const AFFCharacter* Me) const
 {
 	const FVector Pos = Me->GetFeet();
 	const uint8 Team = TeamOf(Me);
-	if (Is(FFGoals::Rescue) && Spots.Num() > 0)
+	// Meestal zomaar door het gebouw: een bot weet niet waar de verstopplekken zijn, en jij wilt ook wat vinden
+	if (Is(FFGoals::Rescue) && Spots.Num() > 0 && FMath::FRand() < 0.1f)
 	{
 		FVector Best = Spots[FMath::RandHelper(Spots.Num())].Pos;
 		for (int32 i = 0; i < 2; i++)                          // liever een plek in de buurt

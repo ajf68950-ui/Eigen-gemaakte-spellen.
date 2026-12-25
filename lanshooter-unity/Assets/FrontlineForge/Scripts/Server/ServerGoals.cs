@@ -530,7 +530,7 @@ namespace FF
             if (Modes.Current == Modes.Rescue)
             {
                 int with = Followers(b);
-                Goal see = null; float bd = with > 0 ? 6f : 11f;
+                Goal see = null; float bd = with > 0 ? 3f : 6f;
                 if (with < GoalRules.MaxFollowers)
                     foreach (var g in _goals)
                     {
@@ -564,7 +564,8 @@ namespace FF
             }
             switch (Modes.Current)
             {
-                case Modes.Rescue when _spots.Count > 0:
+                // Meestal zomaar door het gebouw: een bot weet niet waar de verstopplekken zijn, en jij wilt ook wat vinden
+                case Modes.Rescue when _spots.Count > 0 && Random.value < 0.1f:
                 {
                     var p = _spots[Random.Range(0, _spots.Count)].pos;
                     for (int i = 0; i < 2; i++)      // liever een plek in de buurt
