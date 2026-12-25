@@ -647,6 +647,13 @@ namespace FF
             return true;
         }
 
+        /// <summary>Gemiddelde snelheid over de laatste momenten (m/s).</summary>
+        static float SpeedOf(SPlayer p, float now)
+        {
+            if (p.History.Count == 0 || now - p.History[0].t < 0.05f) return 0;
+            return Vector3.Distance(p.Pos, p.History[0].p) / (now - p.History[0].t);
+        }
+
         void TickBots(float now)
         {
             if (_nav == null || _roundOver) return;
@@ -658,7 +665,9 @@ namespace FF
                 var eye = EyePos(b);
 
                 // Vijand zoeken
-                SPlayer enemy = null; float bestD = 45f;
+                // In een modus met een doel zien ze minder ver en schieten ze slechter: anders komt niemand bij het doel
+                bool goals = Modes.Current != Modes.Team;
+                SPlayer enemy = null; float bestD = goals ? 26f : 45f;
                 foreach (var o in Players.Values)
                 {
                     if (!o.Alive || o.Team < 0 || o.Team == b.Team) continue;
@@ -673,13 +682,18 @@ namespace FF
                 // Dragers (vlag of vermiste) lopen door, ook als er iemand schiet
                 var route = BotRoute(b, now, out bool urgent);
                 Vector3 move = Vector3.zero;
-                if (enemy != null)
+                // In Vlaggenroof rent de helft van een team recht op de vlag af, en wie hem heeft
+                // recht naar huis. Ze kijken dan vooruit en schieten niet.
+                bool run = Modes.Current == Modes.Flag && route != Vector3.zero && (urgent || b.Id % 4 == 1 || b.Id % 4 == 2);
+                if (enemy != null && !run)
                 {
                     var to = EyePos(enemy) - eye;
+                    if (goals) to.y -= 0.45f;          // op de borst, niet op het hoofd
                     b.Yaw = Mathf.MoveTowardsAngle(b.Yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, 360f * dt);
                     b.Pitch = -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
                     if (now > br.NextThink) { br.Strafe = Random.Range(-1f, 1f); br.NextThink = now + Random.Range(0.6f, 1.6f); }
-                    move = Quaternion.Euler(0, b.Yaw, 0) * new Vector3(br.Strafe, 0, 0) * 2.2f;
+                    // Uitwijken en intussen doorlopen: zo blijft niemand aan weerszijden van een lange gang staan schieten
+                    move = Vector3.ClampMagnitude(Quaternion.Euler(0, b.Yaw, 0) * new Vector3(br.Strafe, 0, 0) + route * (bestD > 9f ? 0.9f : 0.35f), 1f) * 3f;
                     if (urgent) move = route * 3.4f;
                     var def = Weapons.Get(b.Weapon);
                     if (now - br.SeenSince > 0.55f && now >= br.NextShot)
@@ -688,15 +702,16 @@ namespace FF
                         else
                         {
                             float err = 0.6f + bestD * 0.06f;   // bots missen expres een beetje
+                            if (goals) err += 1.4f + SpeedOf(enemy, now) * 0.6f;
                             var dir = Quaternion.Euler(Random.Range(-err, err), Random.Range(-err, err), 0) * to.normalized;
                             Fire(b, eye, dir, 0);
                         }
-                        br.NextShot = now + def.Interval * (def.Auto ? Random.Range(1.5f, 3f) : Random.Range(1.2f, 2f));
+                        br.NextShot = now + def.Interval * (def.Auto ? Random.Range(1.5f, 3f) : Random.Range(1.2f, 2f)) * (goals ? 1.6f : 1f);
                     }
                 }
                 else if (route != Vector3.zero)
                 {
-                    move = route * 4.2f;
+                    move = route * (run ? 5f : 4.2f);
                     b.Yaw = Mathf.MoveTowardsAngle(b.Yaw, Mathf.Atan2(route.x, route.z) * Mathf.Rad2Deg, 300f * dt);
                     b.Pitch = Mathf.MoveTowards(b.Pitch, 0, 60f * dt);
                     if (b.Mag < Weapons.Get(b.Weapon).Mag / 2) StartReload(b);

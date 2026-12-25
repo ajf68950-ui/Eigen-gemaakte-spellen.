@@ -74,6 +74,8 @@ namespace FF
         public static int LostCount(int players) => Mathf.Clamp(3 + players / 4, MinLost, MaxLost);
         // Vlaggenroof
         public const float TouchRadius = 1.3f, FlagReturn = 25f;
+        /// <summary>Zonder markering in de map staat de vlag zo ver (m lopen) van de spawn.</summary>
+        public const float FlagFromSpawn = 12f;
         // Zones
         public const float ZoneRadius = 4f, CaptureTime = 6f, ZonePointEvery = 2.5f;
         public const int MaxCapturers = 3;

@@ -45,6 +45,12 @@ namespace FF
             _nav = NavGrid.Build(Map, _mapMask);
             _spots.Clear();
             for (int t = 0; t < 2; t++) _bases[t] = BaseOf(t);
+            if (Modes.Current == Modes.Flag && Map.RescueZones.Count != 2 && _nav != null)
+            {
+                Vector3 s0 = _bases[0].pos, s1 = _bases[1].pos;
+                _bases[0].pos = FlagSpot(s0, s1);
+                _bases[1].pos = FlagSpot(s1, s0);
+            }
             if (Modes.Current == Modes.Rescue) FindSpots();
             ResetGoals();
             Debug.Log($"[Doelen] {Modes.NameOf(Modes.Current)}: {_goals.Count} doelen, {_spots.Count} verstopplekken.");
@@ -107,6 +113,22 @@ namespace FF
         }
 
         // ------------------------------------------------------------ plekken zoeken in maps zonder markeringen
+
+        /// <summary>Plek voor een vlag: open, en een stuk van de spawn af richting de tegenstander.
+        /// Vlak op de spawn staan er altijd verse verdedigers bij.</summary>
+        Vector3 FlagSpot(Vector3 spawn, Vector3 other)
+        {
+            int[] mine = _nav.StepsFrom(_nav.Nearest(spawn, 3f)), theirs = _nav.StepsFrom(_nav.Nearest(other, 3f));
+            float far = GoalRules.FlagFromSpawn / NavGrid.Cell, top = float.MinValue;
+            var best = spawn;
+            for (int i = 0; i < _nav.Nodes.Count; i++)
+            {
+                if (mine[i] < 0 || theirs[i] < 0 || _nav.Openness(i) < 8) continue;
+                float v = -Mathf.Abs(mine[i] - far) - theirs[i] * 0.3f;
+                if (v > top) { top = v; best = _nav.Nodes[i]; }
+            }
+            return best;
+        }
 
         void FindSpots()
         {
@@ -526,7 +548,8 @@ namespace FF
                 if (own == null || other == null) return null;
                 if (own.State == GoalState.Dropped) return own.Pos;
                 if (other.Who == b.Id) return own.Home;
-                if (other.State == GoalState.Dropped) return other.Pos;
+                // Zo dichtbij: ervoor rennen
+                if (other.State == GoalState.Dropped || (other.State == GoalState.Idle && Vector3.Distance(b.Pos, other.Pos) < 16f)) return other.Pos;
             }
             return null;
         }

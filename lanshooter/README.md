@@ -51,6 +51,26 @@ powerups oppakken. De eerste met 30 frags wint, na 10 minuten wint wie voorstaat
   de server alles zelf over de map.
 - Een nieuwe client werkt nog met een oudere server, maar dan alleen in de teammodus.
 
+## Teammodi met een doel
+
+| Modus | `--mode` / `LANSHOOTER_MODE` | Doel |
+|---|---|---|
+| Redding | `redding` | Zoek vermiste mensen en breng ze naar jullie ophaalpunt. Eerste met 7 wint. |
+| Vlaggenroof | `vlag` | Pak de vlag van de ander en breng hem naar je eigen vlag. Eerste met 3 wint. |
+| Zones | `zones` | Verover en bewaak zone A, B en C. Eerste met 150 punten wint. |
+| Laatste Team | `laatste` | Eén leven per ronde van 2,5 minuut. Eerste met 4 rondes wint. |
+
+- Tegen bots: hoofdmenu, *Spelen*, *Tegen bots: kies een modus*. Stand bekijken: Tab.
+- Als server: `FrontlineForge.console.exe --headless -- --server --mode=redding --bots=11`
+  (Docker: `LANSHOOTER_MODE`, `LANSHOOTER_BOTS`, `LANSHOOTER_SCORE_LIMIT`, `LANSHOOTER_ROUND_MINUTES`).
+- Getallen: `shared/goal_rules.gd` (zelfde als in Unity en Unreal). Server: `net/goals_server.gd`.
+  Beeld en geluid: `client/goal_view.gd` en `client/goal_hud.gd`.
+- Eigen plekken in een map met `Marker3D`'s in een groep: `survivor` (metadata `pose`: `zit`, `lig`
+  of `hurk`), `rescue` (metadata `team` 1 of 2 en `radius`; ook de plek van de vlag) en `zone`
+  (metadata `name`: `A`, `B` of `C`). Zonder die markers zoekt de server zelf plekken.
+- Iedereen heeft deze versie nodig, ook de server. In de teammodus werkt een oudere server nog.
+- Controleren: `test/doelen_regels.gd` (regels) en `test/doelen.gd` (beelden).
+
 ## Mappenindeling
 
 | Map | Inhoud |

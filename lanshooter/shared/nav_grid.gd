@@ -3,7 +3,8 @@ extends RefCounted
 ## Raster van plekken waar je kunt staan, uitgerekend uit de botsvormen van de
 ## geladen map (dus ook voor zelf gemaakte maps). Begint bij een spawnplek en
 ## breidt uit zolang er vrije vloer is: alles in het raster is bereikbaar.
-## Overdrive gebruikt dit voor oppakplekken, spawns en de routes van bots.
+## Verdiepingen boven elkaar mogen: per vakje kunnen er meer vloeren zijn.
+## Gebruikt voor oppakplekken, spawns, doelen en de routes van bots.
 
 const CELL := 0.5
 const STEP := 0.36
@@ -15,7 +16,8 @@ const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 var nodes := PackedVector3Array()
 var openness := PackedByteArray()   # hoeveel van de 8 buurplekken vrij zijn
 var indoor := PackedByteArray()     # 1 = er zit een plafond boven
-var _by_cell := {}
+var _by_cell := {}                  # vakje -> laatst gevonden vloer
+var _under := PackedInt32Array()    # volgende vloer in hetzelfde vakje, -1 = geen
 var _astar := AStar3D.new()
 var _space: PhysicsDirectSpaceState3D
 var _shape := PhysicsShapeQueryParameters3D.new()
@@ -59,25 +61,33 @@ func _cell(p: Vector3) -> Vector2i:
 
 
 func _try_add(c: Vector2i, y: float, step: float) -> void:
-	if _by_cell.has(c):
+	if _at(c, y) >= 0:
 		return
 	var top := Vector3(c.x * CELL, y + step + 0.3, c.y * CELL)
 	var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (step * 2.0 + 0.3)))
 	if hit.is_empty() or hit.normal.y < 0.7:
 		return
 	var p: Vector3 = hit.position
+	if _at(c, p.y, 1.0) >= 0:
+		return   # zelfde vloer, van een andere kant bereikt
 	_shape.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * (STEP + (1.75 - STEP) * 0.5))
 	if not _space.intersect_shape(_shape, 1).is_empty():
 		return
+	_under.append(_by_cell.get(c, -1))
 	_by_cell[c] = nodes.size()
 	nodes.append(p)
 	var up := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.UP * 9.0)
 	indoor.append(0 if _space.intersect_ray(up).is_empty() else 1)
 
 
-func _at(c: Vector2i, y: float) -> int:
+## Vloer in dit vakje die hooguit max in hoogte scheelt, anders -1.
+func _at(c: Vector2i, y: float, max_diff := STEP + 0.02) -> int:
 	var n: int = _by_cell.get(c, -1)
-	return n if n >= 0 and absf(nodes[n].y - y) <= STEP + 0.02 else -1
+	while n >= 0:
+		if absf(nodes[n].y - y) <= max_diff:
+			return n
+		n = _under[n]
+	return -1
 
 
 func _connect_all() -> void:
@@ -118,13 +128,14 @@ func nearest(pos: Vector3, max_dist: float, min_open := 0) -> int:
 				if maxi(absi(x), absi(z)) != ring:
 					continue
 				var n: int = _by_cell.get(c + Vector2i(x, z), -1)
-				if n < 0 or (min_open > 0 and openness[n] < min_open):
-					continue
-				var d := nodes[n] - pos
-				d.y *= 0.3
-				if d.length_squared() < best_d:
-					best_d = d.length_squared()
-					best = n
+				while n >= 0:
+					var d := nodes[n] - pos
+					if absf(d.y) < 1.6:
+						d.y *= 0.3   # verder weg = andere verdieping
+					if d.length_squared() < best_d and openness[n] >= min_open:
+						best_d = d.length_squared()
+						best = n
+					n = _under[n]
 		if best >= 0 and ring * CELL > sqrt(best_d):
 			break
 	return best
@@ -137,3 +148,84 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	if a < 0 or b < 0:
 		return PackedVector3Array()
 	return _astar.get_point_path(a, b)
+
+
+## Aantal stappen van deze plek naar elke andere (-1 = niet bereikbaar).
+func steps_from(start: int) -> PackedInt32Array:
+	var steps := PackedInt32Array()
+	steps.resize(nodes.size())
+	steps.fill(-1)
+	if start < 0:
+		return steps
+	var queue := PackedInt32Array([start])
+	steps[start] = 0
+	var head := 0
+	while head < queue.size():
+		var n := queue[head]
+		head += 1
+		for m in _astar.get_point_connections(n):
+			if steps[m] < 0:
+				steps[m] = steps[n] + 1
+				queue.append(m)
+	return steps
+
+
+## Plekken waar gespeeld wordt, met min_open t/m max_open vrije buurplekken (8 = midden
+## op een open stuk, 3 tot 5 = langs een muur of in een hoek). Heeft de map
+## binnenruimtes, dan tellen buitenplekken alleen mee als ze dicht bij het gebouw liggen.
+func spots(every: int, min_open := 8, max_open := 8) -> PackedInt32Array:
+	var inside := PackedInt32Array()
+	var outside := PackedInt32Array()
+	var rooms := 0
+	var near := {}
+	for i in range(0, nodes.size(), every):
+		if indoor[i] == 1 and openness[i] == 8:
+			rooms += every
+			near[Vector2i(roundi(nodes[i].x / 6.0), roundi(nodes[i].z / 6.0))] = true
+		if openness[i] >= min_open and openness[i] <= max_open:
+			if indoor[i] == 1:
+				inside.append(i)
+			else:
+				outside.append(i)
+	for i in outside:
+		if rooms < 400 or near.has(Vector2i(roundi(nodes[i].x / 6.0), roundi(nodes[i].z / 6.0))):
+			inside.append(i)
+	return inside
+
+
+## Vult res aan tot n plekken, steeds de plek die het verst van alle andere ligt.
+static func spread(from: PackedVector3Array, n: int, min_dist: float, res := PackedVector3Array()) -> PackedVector3Array:
+	if from.is_empty():
+		return res
+	var dist := PackedFloat32Array()
+	dist.resize(from.size())
+	var pick := 0
+	if res.is_empty():
+		var center := Vector3.ZERO
+		for p in from:
+			center += p
+		center /= from.size()
+		for i in from.size():
+			dist[i] = INF
+			if from[i].distance_squared_to(center) < from[pick].distance_squared_to(center):
+				pick = i
+	else:
+		for i in from.size():
+			dist[i] = INF
+			for r in res:
+				dist[i] = minf(dist[i], from[i].distance_squared_to(r))
+			if dist[i] > dist[pick]:
+				pick = i
+		if dist[pick] < min_dist * min_dist:
+			return res
+	while res.size() < n:
+		var at := from[pick]
+		res.append(at)
+		pick = 0
+		for i in from.size():
+			dist[i] = minf(dist[i], from[i].distance_squared_to(at))
+			if dist[i] > dist[pick]:
+				pick = i
+		if dist[pick] < min_dist * min_dist:
+			break
+	return res

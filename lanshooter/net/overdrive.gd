@@ -69,7 +69,7 @@ func _physics_process(delta: float) -> void:
 	if Network.is_server:
 		sv.tick(delta)
 		if _local:
-			_stop_when_empty(delta)
+			stop_when_empty(delta)
 	else:
 		_client_tick(delta)
 
@@ -79,12 +79,13 @@ func _on_peer_gone(id: int) -> void:
 		sv.gone(id)
 
 
-func _stop_when_empty(delta: float) -> void:
+## Ook voor net/goals.gd.
+func stop_when_empty(delta: float) -> void:
 	_empty += delta
 	if not game.ready_peers.is_empty():
 		_empty = 0.0
 	elif _empty > 4.0:
-		print("[overdrive] niemand meer, server stopt")
+		print("[server] niemand meer, server stopt")
 		get_tree().quit()
 
 
