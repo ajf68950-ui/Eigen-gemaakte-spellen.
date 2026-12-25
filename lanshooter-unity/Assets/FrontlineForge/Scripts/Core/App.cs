@@ -10,7 +10,7 @@ namespace FF
     /// Serveropties (commandoregel of omgevingsvariabele, zie README):
     ///   -port 8832        LANSHOOTER_PORT
     ///   -map dagbesteding LANSHOOTER_MAP
-    ///   -mode team        LANSHOOTER_MODE   (team of overdrive)
+    ///   -mode team        LANSHOOTER_MODE   (team, redding, vlag, zones, laatste of overdrive)
     ///   -bots 0           LANSHOOTER_BOTS
     ///   -name "..."       LANSHOOTER_NAME
     ///   -adminpass ...    LANSHOOTER_ADMIN_PASSWORD

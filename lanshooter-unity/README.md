@@ -115,6 +115,30 @@ Alle getallen (snelheid, schade, tijden) staan bovenin `Core/Modes.cs` en in de 
 
 Snel testen zonder menu: `FrontlineForge.exe -autoplay dagbesteding -mode overdrive -bots 7`.
 
+## Teammodi met een doel
+
+Naast Team Deathmatch en Overdrive zijn er vier teammodi. Kies ze bij *Spelen* onder
+**Modus**, via Admin (F2) of op een server met `LANSHOOTER_MODE`.
+
+| Modus | `LANSHOOTER_MODE` | Doel |
+|---|---|---|
+| Redding | `redding` | Zoek vermiste mensen. Blijf even bij iemand staan, dan loopt die achter je aan. Breng hem naar jullie ophaalpunt. Eerste met 7 wint. |
+| Vlaggenroof | `vlag` | Pak de vlag van de ander en raak je eigen vlag aan. Eerste met 3 wint. |
+| Zones | `zones` | Verover zone A, B en C. Elke zone geeft om de 2,5 s een punt. Eerste met 150 wint. |
+| Laatste Team | `laatste` | Eén leven per ronde van 2,5 minuut. Eerste met 4 rondes wint. |
+
+- **Redding**: vermisten staan niet op de kaart. Ze roepen om hulp als je in de buurt bent.
+  Je kunt twee mensen tegelijk meenemen. Word je uitgeschakeld, dan blijven ze zitten en
+  mag iedereen ze meenemen. Na elke redding raakt er weer iemand vermist.
+- **Vlaggenroof**: scoren kan alleen als je eigen vlag thuis staat. Een vlag op de grond
+  breng je terug door hem aan te raken; na 25 s gaat hij vanzelf terug.
+- **Zones**: met meer mensen in een zone gaat het sneller (tot drie).
+
+**Plekken in de map**: zonder markeringen zoekt het spel zelf plekken. Zelf kiezen kan met
+MapMarkers: **Survivor** (*Item* = `zit`, `lig` of `hurk`), **Rescue** (*Item* = `straal;team`,
+bijvoorbeeld `3;1`; ook de plek van de vlag) en **Zone** (*Item* = `A`, `B` of `C`).
+De getallen staan in `GoalRules` in `Core/Modes.cs`.
+
 ## Maps zelf bewerken
 
 Maps worden in code gebouwd, maar je kunt ze omzetten naar een gewone Unity-prefab

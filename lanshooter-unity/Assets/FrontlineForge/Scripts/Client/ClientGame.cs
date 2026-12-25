@@ -13,7 +13,7 @@ namespace FF
         public class RosterEntry
         {
             public ulong Id; public string Name; public int Team; public string Weapon, Character; public bool Bot;
-            public int Kills, Deaths, Headshots, DmgDealt, DmgTaken, Ping; public bool Alive;
+            public int Kills, Deaths, Headshots, DmgDealt, DmgTaken, Ping, Goals; public bool Alive;
         }
 
         public static ClientGame I { get; private set; }
@@ -45,6 +45,7 @@ namespace FF
         // Overdrive
         public int Armor { get; private set; }
         public ArenaView World3D { get; private set; }
+        public GoalView Goals { get; private set; }
         readonly float[] _powerUntil = new float[(int)Power.Count];
         public float PowerLeft(Power p) => Mathf.Max(0, _powerUntil[(int)p] - Time.time);
         public bool HasPower(Power p) => Modes.Arena && PowerLeft(p) > 0;
@@ -85,6 +86,7 @@ namespace FF
             camGo.AddComponent<AudioListener>();
             GraphicsQuality.ApplyCamera(Cam);
             World3D = new GameObject("Overdrive").AddComponent<ArenaView>();
+            Goals = GoalView.Create(this);
             Hud = Hud.Create(this);
             Hud.ShowStatus("Verbinden...");
         }
@@ -109,6 +111,7 @@ namespace FF
             if (Player != null) Destroy(Player.gameObject);
             if (Hud != null) Destroy(Hud.gameObject);
             if (World3D != null) { World3D.Clear(); Destroy(World3D.gameObject); }
+            if (Goals != null) Destroy(Goals.gameObject);
         }
 
         void OnDisconnected(string reason)
@@ -202,6 +205,8 @@ namespace FF
                     break;
                 }
                 case Msg.SAnnounce: OnAnnounce(r); break;
+                case Msg.SGoals: Goals.Read(r); break;
+                case Msg.SGoalNews: { int team = r.S8(); r.U64(); Hud.GoalNews(r.Str(), team); break; }
                 case Msg.SText: Hud.Message(r.Str()); break;
                 case Msg.STeamReply:
                 {
@@ -230,6 +235,7 @@ namespace FF
             TeamNames[0] = r.Str(); TeamNames[1] = r.Str(); r.U8();
             Modes.Current = r.Str();
             World3D.Clear();
+            Goals.Clear();
             Armor = 0; System.Array.Clear(_powerUntil, 0, _powerUntil.Length);
             Hud.ShowStatus("Map laden...");
             KillLocalPlayer();
@@ -265,7 +271,7 @@ namespace FF
                 var e = new RosterEntry
                 {
                     Id = r.U64(), Name = r.Str(), Team = r.S8(), Weapon = r.Str(), Character = r.Str(), Bot = r.B(),
-                    Kills = r.I(), Deaths = r.I(), Headshots = r.I(), DmgDealt = r.I(), DmgTaken = r.I(), Ping = r.I(), Alive = r.B(),
+                    Kills = r.I(), Deaths = r.I(), Headshots = r.I(), DmgDealt = r.I(), DmgTaken = r.I(), Ping = r.I(), Alive = r.B(), Goals = r.I(),
                 };
                 Roster[e.Id] = e;
                 seen.Add(e.Id);
@@ -356,7 +362,7 @@ namespace FF
             {
                 Vector3 deathPos = Player != null ? Player.transform.position : Cam.transform.position;
                 KillLocalPlayer();
-                RespawnAt = Time.time + respawn;
+                RespawnAt = respawn < 0 ? -1 : Time.time + respawn;    // -1: Laatste Team, pas volgende ronde weer
                 KilledBy = killer == victim ? "" : kn;
                 _followId = killer != victim ? killer : 0;
                 _freeCam = _followId == 0;

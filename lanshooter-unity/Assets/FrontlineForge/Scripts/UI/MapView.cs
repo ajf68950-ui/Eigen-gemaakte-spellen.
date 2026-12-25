@@ -290,25 +290,29 @@ namespace FF
                 drt.anchoredPosition = ToMap(av.transform.position, ppm);
                 drt.localRotation = Quaternion.Euler(0, 0, -av.Yaw);
             }
+            void Dot(Vector3 at, Color color)
+            {
+                if (used >= _miniDots.Count)
+                {
+                    var rt = UiKit.Rect(_miniMap, "stip", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+                    rt.sizeDelta = new Vector2(16, 16);
+                    var img = UiKit.Panel(rt, Color.white);
+                    img.raycastTarget = false;
+                    _miniDots.Add(img);
+                }
+                var dot = _miniDots[used++];
+                dot.gameObject.SetActive(true);
+                dot.sprite = DotSprite();
+                dot.color = color;
+                ((RectTransform)dot.transform).anchoredPosition = ToMap(at, ppm);
+            }
             // Overdrive: powerups, megahart en zwaar pantser die nu klaarliggen
             if (Modes.Arena && _g.World3D != null)
                 foreach (var it in _g.World3D.Items.Values)
-                {
-                    if (!it.Active || !Items.IsMajor(it.Kind)) continue;
-                    if (used >= _miniDots.Count)
-                    {
-                        var rt = UiKit.Rect(_miniMap, "stip", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
-                        rt.sizeDelta = new Vector2(16, 16);
-                        var img = UiKit.Panel(rt, Color.white);
-                        img.raycastTarget = false;
-                        _miniDots.Add(img);
-                    }
-                    var dot = _miniDots[used++];
-                    dot.gameObject.SetActive(true);
-                    dot.sprite = DotSprite();
-                    dot.color = Items.Get(it.Kind).Color;
-                    ((RectTransform)dot.transform).anchoredPosition = ToMap(it.Pos, ppm);
-                }
+                    if (it.Active && Items.IsMajor(it.Kind)) Dot(it.Pos, Items.Get(it.Kind).Color);
+            // Teammodi: vlaggen, zones, ophaalpunt en gevonden mensen
+            if (Modes.Goals && _g.Goals != null)
+                foreach (var goal in _g.Goals.OnMap()) Dot(goal.pos, goal.color);
             for (int i = used; i < _miniDots.Count; i++) _miniDots[i].gameObject.SetActive(false);
         }
 
@@ -401,7 +405,7 @@ namespace FF
             srt.SetAsLastSibling();
 
             int used = 0;
-            foreach (var av in Visible())
+            void Dot(Vector3 at, float turn, Color color, string text, Sprite sprite)
             {
                 if (used >= _bigDots.Count)
                 {
@@ -420,15 +424,18 @@ namespace FF
                 var (dot, label) = _bigDots[used++];
                 dot.gameObject.SetActive(true);
                 label.transform.parent.gameObject.SetActive(true);
-                dot.color = UiKit.TeamColor(av.Team);
-                label.color = UiKit.TeamColor(av.Team);
-                label.text = av.Name;
-                var p = ToMap(av.transform.position, ppm);
+                dot.sprite = sprite;
+                dot.color = label.color = color;
+                label.text = text;
+                var p = ToMap(at, ppm);
                 var drt = (RectTransform)dot.transform;
                 drt.anchoredPosition = p;
-                drt.localRotation = Quaternion.Euler(0, 0, -av.Yaw);
+                drt.localRotation = Quaternion.Euler(0, 0, -turn);
                 ((RectTransform)label.transform.parent).anchoredPosition = p + new Vector2(0, 22);
             }
+            foreach (var av in Visible()) Dot(av.transform.position, av.Yaw, UiKit.TeamColor(av.Team), av.Name, ArrowSprite());
+            if (Modes.Goals && _g.Goals != null)
+                foreach (var goal in _g.Goals.OnMap()) Dot(goal.pos, 0f, goal.color, goal.name, DotSprite());
             for (int i = used; i < _bigDots.Count; i++)
             {
                 _bigDots[i].dot.gameObject.SetActive(false);

@@ -31,7 +31,8 @@ namespace FF
             public BodyPose Body => new BodyPose(Low, Lean, Yaw);
             public int Mag, Reserve; public float NextFire, ReloadEnd = -1, RespawnAt = -1, SpawnTime;
             public bool ChoseWeapon;
-            public int Kills, Deaths, Headshots, DmgDealt, DmgTaken;
+            public int Kills, Deaths, Headshots, DmgDealt, DmgTaken, Goals;
+            public bool Out;                                    // Laatste Team: al uitgeschakeld in deze ronde
             public readonly List<(float t, Vector3 p, BodyPose b)> History = new List<(float, Vector3, BodyPose)>();
             public BotBrain Brain;
             public float LastStateTime;
@@ -41,7 +42,8 @@ namespace FF
         public class BotBrain
         {
             public Vector3 Target; public float NextThink, NextShot, SeenSince = -1; public ulong Enemy; public float Strafe;
-            // Overdrive
+            // Looproute (alle modi)
+            public float NextRoute; public bool Busy;
             public float NextLook, LastSeen, NextStrafe; public bool Visible; public int PathAt, Seq; public Vector3 Push;
             public readonly List<Vector3> Path = new List<Vector3>();
         }
@@ -140,7 +142,7 @@ namespace FF
             MapId = id;
             Physics.SyncTransforms();
             _mapFrame = Time.frameCount;
-            _arenaReady = false;
+            _arenaReady = _goalsReady = false;
             _items.Clear();
             _nav = null;
             RestartRound(false);
@@ -319,7 +321,7 @@ namespace FF
             }
             else if (!p.Alive && p.RespawnAt < 0)
             {
-                Spawn(p);
+                if (CanSpawn(p)) Spawn(p); else p.RespawnAt = Now;   // Laatste Team: wachten op de volgende ronde
             }
         }
 
@@ -469,16 +471,17 @@ namespace FF
             victim.Deaths++;
             float respawn = Arena ? ArenaRules.RespawnTime : RespawnTime;
             victim.RespawnAt = Now + respawn;
+            if (LastTeam && _duel != Duel.Warmup) { victim.Out = true; respawn = -1f; }
             victim.ReloadEnd = -1;
             if (killer != null && killer != victim)
             {
                 killer.Kills++;
-                if (!Arena && killer.Team >= 0 && killer.Team != victim.Team) TeamScores[killer.Team]++;
+                if (Modes.Current == Modes.Team && killer.Team >= 0 && killer.Team != victim.Team) TeamScores[killer.Team]++;
             }
             Net.I.SendToAll(new PacketWriter(Msg.SKill).U64(killer?.Id ?? victim.Id).U64(victim.Id).Str(weapon).B(headshot).F(respawn));
             _rosterDirty = true;
             if (Arena) { ArenaKilled(victim, killer); return; }
-            if (ScoreLimit > 0 && (TeamScores[0] >= ScoreLimit || TeamScores[1] >= ScoreLimit)) EndRound();
+            if (Modes.Current == Modes.Team && ScoreLimit > 0 && (TeamScores[0] >= ScoreLimit || TeamScores[1] >= ScoreLimit)) EndRound();
         }
 
         // ------------------------------------------------------------ rondes
@@ -496,7 +499,7 @@ namespace FF
                 _rockets.Clear();
                 Text(w == null ? "Gelijkspel!" : $"{w.Name} wint met {w.Kills} frags!");
             }
-            else Text(_winner < 0 ? "Gelijkspel!" : $"{TeamNames[_winner]} wint de ronde!");
+            else Text(_winner < 0 ? "Gelijkspel!" : $"{TeamNames[_winner]} wint!");
             SendRound(ulong.MaxValue);
             _rosterDirty = true;
         }
@@ -508,11 +511,12 @@ namespace FF
             _roundEndsAt = TimeLimit > 0 ? Now + TimeLimit : float.MaxValue;
             foreach (var p in Players.Values)
             {
-                p.Kills = p.Deaths = p.Headshots = p.DmgDealt = p.DmgTaken = 0;
+                p.Kills = p.Deaths = p.Headshots = p.DmgDealt = p.DmgTaken = p.Goals = 0;
+                p.Out = false;
                 p.Alive = false;
                 p.RespawnAt = p.Team >= 0 && (p.ChoseWeapon || p.Bot) ? Now + 0.2f : -1;
             }
-            if (Arena) ResetArena();
+            if (Arena) ResetArena(); else ResetGoals();
             if (announce) Text("Nieuwe ronde!");
             SendRound(ulong.MaxValue);
             _rosterDirty = true;
@@ -546,7 +550,7 @@ namespace FF
                     p.Mag += take; p.Reserve -= take; p.ReloadEnd = -1;
                     SendAmmo(p);
                 }
-                if (!p.Alive && p.RespawnAt > 0 && now >= p.RespawnAt && !_roundOver && p.Team >= 0) Spawn(p);
+                if (!p.Alive && p.RespawnAt > 0 && now >= p.RespawnAt && !_roundOver && p.Team >= 0 && CanSpawn(p)) Spawn(p);
                 if (p.Alive)
                 {
                     p.History.Add((now, p.Pos, p.Body));
@@ -555,9 +559,9 @@ namespace FF
             }
 
             if (Arena) { TickArena(now); TickArenaBots(now); }
-            else TickBots(now);
+            else { TickGoals(now); TickBots(now); }
 
-            if (!_roundOver && now >= _roundEndsAt) { if (Arena) ArenaTimeUp(); else EndRound(); }
+            if (!_roundOver && now >= _roundEndsAt) { if (Arena) ArenaTimeUp(); else if (LastTeam) DuelTimeUp(); else EndRound(); }
             if (_roundOver && now >= _nextRoundAt) RestartRound(true);
 
             if (now >= _nextSnap) { _nextSnap = now + 1f / Msg.SnapshotRate; SendSnapshot(); }
@@ -589,7 +593,7 @@ namespace FF
             {
                 w.U64(p.Id).Str(p.Name).S8(p.Team).Str(p.Weapon).Str(p.Character).B(p.Bot)
                  .I(p.Kills).I(p.Deaths).I(p.Headshots).I(p.DmgDealt).I(p.DmgTaken)
-                 .I(p.Bot ? 0 : Net.I.Rtt(p.Id)).B(p.Alive);
+                 .I(p.Bot ? 0 : Net.I.Rtt(p.Id)).B(p.Alive).I(p.Goals);
             }
             Net.I.SendToAll(w);
         }
@@ -645,7 +649,7 @@ namespace FF
 
         void TickBots(float now)
         {
-            if (Map == null) return;
+            if (_nav == null || _roundOver) return;
             float dt = Time.deltaTime;
             foreach (var b in Players.Values)
             {
@@ -666,6 +670,8 @@ namespace FF
                 if (enemy == null) { br.SeenSince = -1; br.Enemy = 0; }
                 else if (br.Enemy != enemy.Id) { br.Enemy = enemy.Id; br.SeenSince = now; }
 
+                // Dragers (vlag of vermiste) lopen door, ook als er iemand schiet
+                var route = BotRoute(b, now, out bool urgent);
                 Vector3 move = Vector3.zero;
                 if (enemy != null)
                 {
@@ -674,6 +680,7 @@ namespace FF
                     b.Pitch = -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
                     if (now > br.NextThink) { br.Strafe = Random.Range(-1f, 1f); br.NextThink = now + Random.Range(0.6f, 1.6f); }
                     move = Quaternion.Euler(0, b.Yaw, 0) * new Vector3(br.Strafe, 0, 0) * 2.2f;
+                    if (urgent) move = route * 3.4f;
                     var def = Weapons.Get(b.Weapon);
                     if (now - br.SeenSince > 0.55f && now >= br.NextShot)
                     {
@@ -687,33 +694,15 @@ namespace FF
                         br.NextShot = now + def.Interval * (def.Auto ? Random.Range(1.5f, 3f) : Random.Range(1.2f, 2f));
                     }
                 }
-                else
+                else if (route != Vector3.zero)
                 {
-                    var flat = br.Target - b.Pos; flat.y = 0;
-                    if (flat.magnitude < 0.8f || now > br.NextThink)
-                    {
-                        br.Target = Map.BotPoints.Count > 0 ? Map.BotPoints[Random.Range(0, Map.BotPoints.Count)] : b.Pos;
-                        br.NextThink = now + Random.Range(6f, 12f);
-                    }
-                    else
-                    {
-                        move = flat.normalized * 3.4f;
-                        b.Yaw = Mathf.MoveTowardsAngle(b.Yaw, Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg, 240f * dt);
-                        b.Pitch = Mathf.MoveTowards(b.Pitch, 0, 60f * dt);
-                    }
+                    move = route * 4.2f;
+                    b.Yaw = Mathf.MoveTowardsAngle(b.Yaw, Mathf.Atan2(route.x, route.z) * Mathf.Rad2Deg, 300f * dt);
+                    b.Pitch = Mathf.MoveTowards(b.Pitch, 0, 60f * dt);
+                    if (b.Mag < Weapons.Get(b.Weapon).Mag / 2) StartReload(b);
                 }
 
-                if (move.sqrMagnitude > 0.001f)
-                {
-                    var step = move * dt;
-                    var origin = b.Pos + Vector3.up * 0.9f;
-                    if (Physics.SphereCast(origin, 0.3f, step.normalized, out _, step.magnitude + 0.35f, _mapMask, QueryTriggerInteraction.Ignore))
-                    {
-                        br.NextThink = now;   // ergens tegenaan: nieuw doel
-                        br.Strafe = -br.Strafe;
-                    }
-                    else b.Pos += step;
-                }
+                StepBot(b, move, dt);
                 // Op de vloer houden
                 if (Physics.Raycast(b.Pos + Vector3.up * 1.2f, Vector3.down, out var ground, 3f, _mapMask, QueryTriggerInteraction.Ignore))
                     b.Pos.y = ground.point.y;
