@@ -361,13 +361,14 @@ def tree(name,seed,h=6.):
     for i in range(1,7): x+=r.uniform(-.07,.07);z+=r.uniform(-.07,.07); trunk.append((x,h*.72*i/6,z))
     m.tube('bark',[(0,-.05,0)]+trunk[1:],[.21,.15,.13,.115,.09,.065,.035],9)
     for k in range(9):
-        t=.36+.6*k/9; i=int(t*6); f=t*6-i; b=V(trunk[i]).lerp(V(trunk[min(i+1,6)]),f); a=k*2.4+r.uniform(-.3,.3); L=h*(.30-.14*abs(t-.55))*r.uniform(.9,1.1)
+        t=.50+.47*k/9; i=int(t*6); f=t*6-i; b=V(trunk[i]).lerp(V(trunk[min(i+1,6)]),f); a=k*2.4+r.uniform(-.3,.3); L=h*(.30-.14*abs(t-.55))*r.uniform(.9,1.1)
         d=V((math.cos(a),r.uniform(.45,.8),math.sin(a))); e=b+d*L*.75; mid=b.lerp(e,.5)+V((0,-.08,0)); m.tube('bark',[b,mid,e],[.05,.034,.014],5); tips+=[(e,.95),(mid.lerp(e,.5),.7)]
         for q in(-.7,.7): dd=Matrix.Rotation(q,3,'Y')@d; e2=mid+dd*L*.42; m.tube('bark',[mid,e2],[.022,.008],4); tips.append((e2,.8))
     tips.append((V(trunk[-1])+V((0,h*.1,0)),1.0)); C=(0,h*.66,0); E=(h*.32,h*.32,h*.32); cs=[]
     for p,s in tips:
         for _ in range(7): cs.append(p+V((r.gauss(0,.33),r.gauss(0,.26),r.gauss(0,.33)))*s*h/6)
-    m.cards('leafcard',leafcards(cs,1.05*h/6,r,E,C,Q)); return m
+    # niets lager dan 2,1 m, anders hangen er takjes op ooghoogte in beeld
+    m.cards('leafcard',[c for c in leafcards(cs,1.05*h/6,r,E,C,Q) if min(q[1] for q in c[0])>2.1]); return m
 def bush(name,seed):
     r=random.Random(seed); m=M(name); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=2,radius=1)
     for v in bm.verts: 
